@@ -57,7 +57,7 @@ const HOSTS = {
 
 // ── Args ──────────────────────────────────────────────────────────────────────
 
-let host = `${process.platform}-${process.arch}`;
+let host = process.env.PEAR_MAKE_HOST ?? `${process.platform}-${process.arch}`;
 // Answer yes to the Windows certificate prompt rather than asking. pear-repo
 // sets PEAR_MAKE_CONFIRM=0 when it spawns this step with nobody watching — an
 // OTA rebuild, where the certificate was already created and trusted by the
