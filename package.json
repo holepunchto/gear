@@ -119,7 +119,11 @@
 		"vite": "^8.0.7"
 	},
 	"overrides": {
-		"gip-remote": "$gip-remote"
+		"gip-remote": "$gip-remote",
+		"bare-which": {
+    	"bare-fs": "$bare-fs",
+    	"bare-process": "$bare-process"
+  	}
 	},
 	"optionalDependencies": {
 		"bare-app-image": "^0.1.2"
