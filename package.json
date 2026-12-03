@@ -1,7 +1,7 @@
 {
 	"name": "gear",
 	"productName": "Gear",
-	"version": "0.0.54",
+	"version": "0.0.50",
 	"upgrade": "git+pear://1h13pndj47mtiem41nrxshm6na4pggqa5wx815ok7ubbbhyoyyfo/gear-demo",
 	"type": "module",
 	"scripts": {
@@ -84,7 +84,7 @@
 		"hyperdht": "^6.36.0",
 		"hyperswarm": "^4.17.0",
 		"node-emoji": "^2.2.0",
-		"pear-repo": "git+file://pear/sof56di3nrpyfiny1dfksocqo3axh7fpn4e19b91hqqhecikp9oy/pear-repo",
+		"pear-repo": "^0.0.1",
 		"protomux": "^3.13.1",
 		"protomux-wakeup": "^2.9.0",
 		"ready-resource": "^1.2.0",
