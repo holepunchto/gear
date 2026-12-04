@@ -84,7 +84,7 @@
 		"hyperdht": "^6.36.0",
 		"hyperswarm": "^4.17.0",
 		"node-emoji": "^2.2.0",
-		"pear-repo": "^0.0.1",
+		"pear-repo": "^0.0.2",
 		"protomux": "^3.13.1",
 		"protomux-wakeup": "^2.9.0",
 		"ready-resource": "^1.2.0",
@@ -121,9 +121,9 @@
 	"overrides": {
 		"gip-remote": "$gip-remote",
 		"bare-which": {
-    	"bare-fs": "$bare-fs",
-    	"bare-process": "$bare-process"
-  	}
+			"bare-fs": "$bare-fs",
+			"bare-process": "$bare-process"
+		}
 	},
 	"optionalDependencies": {
 		"bare-app-image": "^0.1.2"
