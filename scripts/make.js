@@ -469,10 +469,25 @@ function confirm(question) {
 // thumbprint off a certificate that was never created. `tolerant` opts out of
 // failing the build, for a call whose outcome is checked afterwards anyway.
 function powershell(script, { tolerant = false } = {}) {
+	const builtins = join(
+		process.env.SystemRoot || 'C:\\Windows',
+		'System32',
+		'WindowsPowerShell',
+		'v1.0',
+		'Modules'
+	);
+
 	const result = spawnSync(
 		'powershell',
 		['-NoProfile', '-NonInteractive', '-Command', `$ErrorActionPreference = 'Stop'; ${script}`],
-		{ cwd: ROOT, encoding: 'utf8' }
+		{
+			cwd: ROOT,
+			encoding: 'utf8',
+			env: {
+				...process.env,
+				PSModulePath: [builtins, process.env.PSModulePath].filter(Boolean).join(';')
+			}
+		}
 	);
 
 	if (result.error) {

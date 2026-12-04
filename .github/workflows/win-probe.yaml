@@ -11,72 +11,60 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - name: Setup repo
-        uses: holepunchto/actions/.github/steps/setup-repo@v1
+      - uses: actions/checkout@v4
 
       - name: Write probe
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/p"
-          cat > "$RUNNER_TEMP/p/probe.cjs" <<'EOF'
+          cat > "$RUNNER_TEMP/probe.cjs" <<'EOF'
           const { spawnSync } = require('node:child_process');
+          const { join } = require('node:path');
 
           const stage = process.argv[2] || '?';
 
-          function ps(script) {
+          function ps(script, env) {
             return spawnSync(
               'powershell',
               ['-NoProfile', '-NonInteractive', '-Command', `$ErrorActionPreference = 'Stop'; ${script}`],
-              { cwd: process.cwd(), encoding: 'utf8' }
+              { encoding: 'utf8', env: env || process.env }
             );
           }
 
+          function report(label, env) {
+            const got = ps('$c = Get-ChildItem Cert:\\CurrentUser\\My | Measure-Object; Write-Output $c.Count', env);
+            const line = 'cert[' + label + '] status=' + got.status + ' out=' + JSON.stringify((got.stdout || '').trim());
+            console.log(line);
+            if (got.status !== 0) {
+              console.log('  stderr: ' + (got.stderr || '').trim().split(/\r?\n/)[0]);
+            }
+          }
+
+          const builtins = join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'Modules');
+
           console.log('=========== STAGE ' + stage);
-          console.log('cwd: ' + process.cwd());
-          console.log('PSModulePath: ' + JSON.stringify(process.env.PSModulePath));
-          console.log('PATH[0..3]: ' + JSON.stringify((process.env.Path || process.env.PATH || '').split(';').slice(0, 4)));
+          console.log('PSModulePath inherited: ' + JSON.stringify(process.env.PSModulePath));
+          console.log('builtins: ' + JSON.stringify(builtins));
 
-          const seen = Object.keys(process.env).filter((k) => /^ps|^__ps|modulepath/i.test(k));
-          console.log('env keys matching ps/modulepath: ' + JSON.stringify(seen));
+          report('inherited');
+          report('prepend-builtins', {
+            ...process.env,
+            PSModulePath: [builtins, process.env.PSModulePath].filter(Boolean).join(';')
+          });
 
-          const where = spawnSync('where.exe', ['powershell'], { encoding: 'utf8' });
-          console.log('where powershell: ' + JSON.stringify((where.stdout || '').trim().split(/\r?\n/)));
-
-          const cert = ps('$c = Get-ChildItem Cert:\\CurrentUser\\My | Measure-Object; Write-Output $c.Count');
-          console.log('cert status=' + cert.status + ' out=' + JSON.stringify((cert.stdout || '').trim()));
-          if (cert.status !== 0) console.log('cert stderr: ' + (cert.stderr || '').trim().split(/\r?\n/).slice(0, 3).join(' | '));
-
-          const inner = ps('$env:PSModulePath');
-          console.log('PSModulePath seen by ps: ' + JSON.stringify((inner.stdout || '').trim()));
+          const stripped = { ...process.env };
+          delete stripped.PSModulePath;
+          report('deleted', stripped);
 
           console.log('');
           EOF
-          printf '{"name":"probe","private":true,"scripts":{"probe":"node probe.cjs npm-run"}}\n' > "$RUNNER_TEMP/p/package.json"
 
-      - name: Stage A - before gip
+      - name: Stage bash
         shell: bash
-        run: node "$RUNNER_TEMP/p/probe.cjs" A-before-gip
+        run: node "$RUNNER_TEMP/probe.cjs" bash
 
-      - name: gip
-        shell: bash
-        run: |
-          npx -y pear-install pear://gipjk71nbuj3zasm4ywczb93zqk5xbfup16c6d5j8w8yeja4ob6o
-          echo "$LOCALAPPDATA\\Programs\\gip" >> "$GITHUB_PATH"
+      - name: Stage pwsh
+        run: node "$env:RUNNER_TEMP/probe.cjs" pwsh
 
-      - name: Stage B - after gip
-        shell: bash
-        run: node "$RUNNER_TEMP/p/probe.cjs" B-after-gip
-
-      - name: Install w/ dev deps
-        run: npm install
-
-      - name: Stage C - after npm install
-        shell: bash
-        run: node "$RUNNER_TEMP/p/probe.cjs" C-after-npm-install
-
-      - name: Stage D - under npm run
-        shell: bash
-        run: cd "$RUNNER_TEMP/p" && npm run probe
-
-      - name: Stage E - under npm run, default shell
-        run: cd "$RUNNER_TEMP/p" && npm run probe
+      - name: Stage cmd
+        shell: cmd
+        run: node "%RUNNER_TEMP%\probe.cjs" cmd
