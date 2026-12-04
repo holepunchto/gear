@@ -70,7 +70,7 @@ jobs:
         run: npm install
 
       - name: Build ${{ matrix.host }}
-        run: npm run make -- --host ${{ matrix.host }}
+        run: npm run make -- --host ${{ matrix.host }} -y
         env:
           # macOS: signing identity plus notarization credentials. A keychain
           # profile is the local path; CI has no stored profile, so make.js

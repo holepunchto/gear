@@ -82,6 +82,8 @@ const { os, artifact } = HOSTS[host];
 const out = join(ROOT, 'out', 'make', host);
 const certs = join(ROOT, 'out', 'cer', host);
 
+let certificate = null;
+
 // bare-build ships prebuilt runtimes for every host, so the JS side
 // cross-builds fine. The packaging and signing tools do not, so three of the
 // four families are pinned to their own runner.
@@ -228,8 +230,6 @@ function notarize() {
 // reuse is the point: a stable certificate means a stable Publisher, and Windows
 // refuses an update whose Publisher moved. WINDOWS_THUMBPRINT takes over when
 // there is a real certificate to use instead.
-
-let certificate = null;
 
 function ensureCertificate() {
 	if (certificate) return certificate;
