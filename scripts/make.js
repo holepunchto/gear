@@ -21,6 +21,7 @@ import {
 	mkdirSync,
 	readFileSync,
 	readSync,
+	readdirSync,
 	rmSync,
 	mkdtempSync,
 	writeFileSync
@@ -171,6 +172,7 @@ run('npm', ['run', 'build']);
 section(`bare-build ${host}`);
 const script = `make:${host}`;
 if (!pkg.scripts[script]) fail(`Missing package.json script: ${script}`);
+if (os === 'win32') addWindowsKit();
 run('npm', ['run', script, '--', ...signingFlags()]);
 
 if (os === 'darwin') notarize();
@@ -432,6 +434,54 @@ function trustCertificate(cer) {
 				'(an elevated PowerShell), or set WINDOWS_NO_TRUST=1 to build anyway.'
 		);
 	}
+}
+
+function addWindowsKit() {
+	const tools = ['signtool.exe', 'makeappx.exe'];
+	const arches = process.arch === 'arm64' ? ['arm64', 'x64', 'x86'] : ['x64', 'x86'];
+	const roots = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, 'C:\\Program Files (x86)']
+		.filter(Boolean)
+		.map((base) => join(base, 'Windows Kits', '10', 'bin'));
+
+	const dirs = [];
+	for (const root of roots) {
+		if (!existsSync(root)) continue;
+		let versions;
+		try {
+			versions = readdirSync(root).sort().reverse();
+		} catch {
+			continue;
+		}
+		for (const version of versions) {
+			for (const arch of arches) dirs.push(join(root, version, arch));
+			dirs.push(join(root, version));
+		}
+		dirs.push(root);
+	}
+
+	const onPath = (process.env.PATH || '').split(';');
+	const missing = tools.filter(
+		(tool) => !onPath.some((dir) => dir && existsSync(join(dir, tool)))
+	);
+	if (missing.length === 0) return;
+
+	const found = [];
+	for (const tool of missing) {
+		const dir = dirs.find((one) => existsSync(join(one, tool)));
+		if (dir && !found.includes(dir)) found.push(dir);
+	}
+
+	const still = missing.filter((tool) => !found.some((dir) => existsSync(join(dir, tool))));
+	if (still.length) {
+		fail(
+			`${still.join(' and ')} not found — a Windows build needs the Windows SDK.\n` +
+				'Install "Windows 10/11 SDK" (Visual Studio Installer, or the standalone SDK\n' +
+				'installer), or put its bin directory on PATH yourself.'
+		);
+	}
+
+	console.log(`  Windows SDK: ${found.join(', ')}`);
+	process.env.PATH = [...found, process.env.PATH].filter(Boolean).join(';');
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
