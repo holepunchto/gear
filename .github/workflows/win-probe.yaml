@@ -1,0 +1,87 @@
+name: Win probe
+
+on:
+  push:
+    branches:
+      - pear-deployment
+  workflow_dispatch:
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            host: win32-x64
+          - os: windows-11-arm
+            host: win32-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Native powershell step
+        shell: powershell
+        run: |
+          Write-Output "--- PSVersionTable"
+          $PSVersionTable | Out-String
+          Write-Output "--- PSHOME: $PSHOME"
+          Write-Output "--- LanguageMode: $($ExecutionContext.SessionState.LanguageMode)"
+          Write-Output "--- PSModulePath: $env:PSModulePath"
+          Write-Output "--- providers"
+          Get-PSProvider | Select-Object Name | Out-String
+          Write-Output "--- Cert drive"
+          try { (Get-ChildItem Cert:\CurrentUser\My | Measure-Object).Count } catch { Write-Output "FAILED: $_" }
+
+      - name: Via node spawnSync, as make.js does
+        shell: bash
+        run: |
+          cat > "$RUNNER_TEMP/probe.cjs" <<'EOF'
+          const { spawnSync } = require('node:child_process');
+
+          function probe(label, script) {
+            const r = spawnSync(
+              'powershell',
+              ['-NoProfile', '-NonInteractive', '-Command', `$ErrorActionPreference = 'Stop'; ${script}`],
+              { encoding: 'utf8' }
+            );
+            console.log('### ' + label + ' | status=' + r.status);
+            const out = (r.stdout || '').trim();
+            if (out) console.log(out);
+            const err = (r.stderr || '').trim();
+            if (err) console.log('STDERR: ' + err.split(/\r?\n/).slice(0, 5).join(' | '));
+            console.log('');
+          }
+
+          console.log('node PSModulePath: ' + JSON.stringify(process.env.PSModulePath));
+          console.log('node PATHEXT: ' + JSON.stringify(process.env.PATHEXT));
+          console.log('node SystemRoot: ' + JSON.stringify(process.env.SystemRoot));
+          console.log('node arch: ' + process.arch + ' platform: ' + process.platform);
+          console.log('');
+
+          probe('version', '$PSVersionTable | Out-String');
+          probe('pshome', '$PSHOME');
+          probe('source', '(Get-Command powershell).Source');
+          probe('language mode', '$ExecutionContext.SessionState.LanguageMode');
+          probe('psmodulepath seen by ps', '$env:PSModulePath');
+          probe('providers', 'Get-PSProvider | Select-Object -ExpandProperty Name');
+          probe('loaded modules', 'Get-Module | Select-Object -ExpandProperty Name');
+          probe('security module available', '(Get-Module -ListAvailable Microsoft.PowerShell.Security | Measure-Object).Count');
+          probe('cert direct', '(Get-ChildItem Cert:\\CurrentUser\\My | Measure-Object).Count');
+          probe(
+            'cert after import',
+            'Import-Module Microsoft.PowerShell.Security; (Get-ChildItem Cert:\\CurrentUser\\My | Measure-Object).Count'
+          );
+          probe(
+            'cert after pshome import',
+            'Import-Module (Join-Path $PSHOME "Modules\\Microsoft.PowerShell.Security"); (Get-ChildItem Cert:\\CurrentUser\\My | Measure-Object).Count'
+          );
+          probe(
+            'x509store dotnet',
+            '$s = New-Object System.Security.Cryptography.X509Certificates.X509Store("My","CurrentUser"); $s.Open("ReadOnly"); $s.Certificates.Count; $s.Close()'
+          );
+          probe('new-selfsignedcertificate available', '(Get-Command New-SelfSignedCertificate -ErrorAction SilentlyContinue) -ne $null');
+          probe('pwsh available', '(Get-Command pwsh -ErrorAction SilentlyContinue).Source');
+          EOF
+          node "$RUNNER_TEMP/probe.cjs" || true
