@@ -512,8 +512,11 @@ function ps(value) {
 
 function run(command, args) {
 	const isWindows = process.platform === 'win32';
+	const quoted = [command, ...args].map((arg) =>
+		/[\s"^&|<>()]/.test(String(arg)) ? `"${String(arg).replace(/"/g, '""')}"` : String(arg)
+	);
 	const result = isWindows
-		? spawnSync([command, ...args].join(' '), { cwd: ROOT, stdio: 'inherit', shell: true })
+		? spawnSync(quoted.join(' '), { cwd: ROOT, stdio: 'inherit', shell: true })
 		: spawnSync(command, args, { cwd: ROOT, stdio: 'inherit' });
 
 	if (result.error) fail(result.error.message);
