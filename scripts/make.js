@@ -107,6 +107,13 @@ if (!NATIVE[os]) {
 
 // ── Signing flags, from the environment ───────────────────────────────────────
 
+function metaFlags() {
+	const flags = [];
+	if (pkg.author) flags.push('--author', pkg.author);
+	if (pkg.description) flags.push('--description', pkg.description);
+	return flags;
+}
+
 function signingFlags() {
 	if (os === 'darwin') {
 		const identity = process.env.MAC_CODESIGN_IDENTITY;
@@ -173,7 +180,7 @@ section(`bare-build ${host}`);
 const script = `make:${host}`;
 if (!pkg.scripts[script]) fail(`Missing package.json script: ${script}`);
 if (os === 'win32') addWindowsKit();
-run('npm', ['run', script, '--', ...signingFlags()]);
+run('npm', ['run', script, '--', ...metaFlags(), ...signingFlags()]);
 
 if (os === 'darwin') notarize();
 if (os === 'win32' && !process.env.WINDOWS_NO_SIGN) trustCertificate(exportCertificate());
