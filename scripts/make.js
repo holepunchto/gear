@@ -446,7 +446,11 @@ function trustCertificate(cer) {
 function addWindowsKit() {
 	const tools = ['signtool.exe', 'makeappx.exe'];
 	const arches = process.arch === 'arm64' ? ['arm64', 'x64', 'x86'] : ['x64', 'x86'];
-	const roots = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, 'C:\\Program Files (x86)']
+	const roots = [
+		process.env['ProgramFiles(x86)'],
+		process.env.ProgramFiles,
+		'C:\\Program Files (x86)'
+	]
 		.filter(Boolean)
 		.map((base) => join(base, 'Windows Kits', '10', 'bin'));
 
@@ -467,9 +471,7 @@ function addWindowsKit() {
 	}
 
 	const onPath = (process.env.PATH || '').split(';');
-	const missing = tools.filter(
-		(tool) => !onPath.some((dir) => dir && existsSync(join(dir, tool)))
-	);
+	const missing = tools.filter((tool) => !onPath.some((dir) => dir && existsSync(join(dir, tool))));
 	if (missing.length === 0) return;
 
 	const found = [];
