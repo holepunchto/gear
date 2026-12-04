@@ -79,6 +79,23 @@ jobs:
           WINDOWS_THUMBPRINT: ${{ secrets.WINDOWS_THUMBPRINT }}
           LINUX_GPG_KEY: ${{ secrets.LINUX_GPG_KEY }}
 
+      - name: Why makeappx failed
+        if: failure()
+        shell: pwsh
+        run: |
+          $dir = Get-ChildItem "$env:TEMP" -Directory -Filter 'bare-build-*' | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if ($null -eq $dir) { Write-Output 'no bare-build temp dir left behind'; exit 0 }
+          Write-Output "temp: $($dir.FullName)"
+          Get-ChildItem $dir.FullName -Recurse -Depth 2 | Select-Object -ExpandProperty FullName
+          $content = Join-Path $dir.FullName 'Gear'
+          $manifest = Join-Path $content 'AppxManifest.xml'
+          Write-Output '--- AppxManifest.xml'
+          if (Test-Path $manifest) { Get-Content $manifest } else { Write-Output 'MISSING' }
+          Write-Output '--- makeappx'
+          $tool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Recurse -Filter makeappx.exe -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1
+          Write-Output "tool: $($tool.FullName)"
+          & $tool.FullName pack /d $content /p "$env:RUNNER_TEMP\probe.msix" /o /v 2>&1 | Select-Object -Last 60
+
       # Tarred before upload, not uploaded directly. actions/upload-artifact
       # drops the executable bit and does not preserve symlinks, which breaks
       # a macOS .app twice over: the inner Mach-O stops being executable and
