@@ -12,7 +12,6 @@ permissions:
 
 jobs:
   lint:
-    if: false
     runs-on: ubuntu-latest
     name: Lint
     steps:
@@ -38,6 +37,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - os: ubuntu-latest
+            host: linux-x64
+          - os: ubuntu-24.04-arm
+            host: linux-arm64
+          - os: macos-latest
+            host: darwin-arm64
+          - os: macos-15-intel
+            host: darwin-x64
           - os: windows-latest
             host: win32-x64
           - os: windows-11-arm
@@ -62,13 +69,6 @@ jobs:
       - name: Install w/ dev deps
         run: npm install
 
-      - name: Surface bare-build child output
-        shell: bash
-        run: |
-          f=node_modules/bare-build/lib/run.js
-          sed -i "s|job.stderr.on('data', (data) => err.push(data))|job.stderr.on('data', (data) => err.push(data)); job.stdout.on('data', (data) => err.push(data))|" "$f"
-          grep -n "job.stdout" "$f"
-
       - name: Build ${{ matrix.host }}
         run: npm run make -- --host ${{ matrix.host }} -y
         env:
@@ -85,7 +85,6 @@ jobs:
           WINDOWS_SUBJECT: ${{ secrets.WINDOWS_SUBJECT }}
           WINDOWS_THUMBPRINT: ${{ secrets.WINDOWS_THUMBPRINT }}
           LINUX_GPG_KEY: ${{ secrets.LINUX_GPG_KEY }}
-
 
       # Tarred before upload, not uploaded directly. actions/upload-artifact
       # drops the executable bit and does not preserve symlinks, which breaks
