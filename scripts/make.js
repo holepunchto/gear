@@ -21,6 +21,7 @@ import {
 	mkdirSync,
 	readFileSync,
 	readSync,
+	readdirSync,
 	rmSync,
 	mkdtempSync,
 	writeFileSync
@@ -106,6 +107,13 @@ if (!NATIVE[os]) {
 
 // ── Signing flags, from the environment ───────────────────────────────────────
 
+function metaFlags() {
+	const flags = [];
+	if (pkg.author) flags.push('--author', pkg.author);
+	if (pkg.description) flags.push('--description', pkg.description);
+	return flags;
+}
+
 function signingFlags() {
 	if (os === 'darwin') {
 		const identity = process.env.MAC_CODESIGN_IDENTITY;
@@ -171,7 +179,8 @@ run('npm', ['run', 'build']);
 section(`bare-build ${host}`);
 const script = `make:${host}`;
 if (!pkg.scripts[script]) fail(`Missing package.json script: ${script}`);
-run('npm', ['run', script, '--', ...signingFlags()]);
+if (os === 'win32') addWindowsKit();
+run('npm', ['run', script, '--', ...metaFlags(), ...signingFlags()]);
 
 if (os === 'darwin') notarize();
 if (os === 'win32' && !process.env.WINDOWS_NO_SIGN) trustCertificate(exportCertificate());
@@ -434,6 +443,56 @@ function trustCertificate(cer) {
 	}
 }
 
+function addWindowsKit() {
+	const tools = ['signtool.exe', 'makeappx.exe'];
+	const arches = process.arch === 'arm64' ? ['arm64', 'x64', 'x86'] : ['x64', 'x86'];
+	const roots = [
+		process.env['ProgramFiles(x86)'],
+		process.env.ProgramFiles,
+		'C:\\Program Files (x86)'
+	]
+		.filter(Boolean)
+		.map((base) => join(base, 'Windows Kits', '10', 'bin'));
+
+	const dirs = [];
+	for (const root of roots) {
+		if (!existsSync(root)) continue;
+		let versions;
+		try {
+			versions = readdirSync(root).sort().reverse();
+		} catch {
+			continue;
+		}
+		for (const version of versions) {
+			for (const arch of arches) dirs.push(join(root, version, arch));
+			dirs.push(join(root, version));
+		}
+		dirs.push(root);
+	}
+
+	const onPath = (process.env.PATH || '').split(';');
+	const missing = tools.filter((tool) => !onPath.some((dir) => dir && existsSync(join(dir, tool))));
+	if (missing.length === 0) return;
+
+	const found = [];
+	for (const tool of missing) {
+		const dir = dirs.find((one) => existsSync(join(one, tool)));
+		if (dir && !found.includes(dir)) found.push(dir);
+	}
+
+	const still = missing.filter((tool) => !found.some((dir) => existsSync(join(dir, tool))));
+	if (still.length) {
+		fail(
+			`${still.join(' and ')} not found — a Windows build needs the Windows SDK.\n` +
+				'Install "Windows 10/11 SDK" (Visual Studio Installer, or the standalone SDK\n' +
+				'installer), or put its bin directory on PATH yourself.'
+		);
+	}
+
+	console.log(`  Windows SDK: ${found.join(', ')}`);
+	process.env.PATH = [...found, process.env.PATH].filter(Boolean).join(';');
+}
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 // A yes/no question on stdin, synchronously, so the build stays a straight line.
@@ -469,10 +528,25 @@ function confirm(question) {
 // thumbprint off a certificate that was never created. `tolerant` opts out of
 // failing the build, for a call whose outcome is checked afterwards anyway.
 function powershell(script, { tolerant = false } = {}) {
+	const builtins = join(
+		process.env.SystemRoot || 'C:\\Windows',
+		'System32',
+		'WindowsPowerShell',
+		'v1.0',
+		'Modules'
+	);
+
 	const result = spawnSync(
 		'powershell',
 		['-NoProfile', '-NonInteractive', '-Command', `$ErrorActionPreference = 'Stop'; ${script}`],
-		{ cwd: ROOT, encoding: 'utf8' }
+		{
+			cwd: ROOT,
+			encoding: 'utf8',
+			env: {
+				...process.env,
+				PSModulePath: [builtins, process.env.PSModulePath].filter(Boolean).join(';')
+			}
+		}
 	);
 
 	if (result.error) {
@@ -497,8 +571,11 @@ function ps(value) {
 
 function run(command, args) {
 	const isWindows = process.platform === 'win32';
+	const quoted = [command, ...args].map((arg) =>
+		/[\s"^&|<>()]/.test(String(arg)) ? `"${String(arg).replace(/"/g, '""')}"` : String(arg)
+	);
 	const result = isWindows
-		? spawnSync([command, ...args].join(' '), { cwd: ROOT, stdio: 'inherit', shell: true })
+		? spawnSync(quoted.join(' '), { cwd: ROOT, stdio: 'inherit', shell: true })
 		: spawnSync(command, args, { cwd: ROOT, stdio: 'inherit' });
 
 	if (result.error) fail(result.error.message);

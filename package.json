@@ -1,6 +1,8 @@
 {
 	"name": "gear",
 	"productName": "Gear",
+	"description": "A P2P Git repository manager built on Pear",
+	"author": "Gear",
 	"version": "0.0.50",
 	"upgrade": "git+pear://1h13pndj47mtiem41nrxshm6na4pggqa5wx815ok7ubbbhyoyyfo/gear-demo",
 	"type": "module",
