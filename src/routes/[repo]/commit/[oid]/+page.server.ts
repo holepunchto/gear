@@ -1,10 +1,10 @@
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { openRepo, getCommitHistory } from '$lib/server/repo';
+import { openRepo, getCommitHistory, openFor } from '$lib/server/repo';
 import { parseCommitMessage } from '$lib/server/commit-parse';
 
 export const load: PageServerLoad = async ({ params, locals }) => {
-	const remote = await openRepo(locals.db, params.repo);
+	const remote = await openFor(locals, params.repo);
 	if (!remote) throw error(404, 'Repository not found');
 
 	const [commit] = await getCommitHistory(remote, params.oid, 1);

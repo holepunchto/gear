@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { openRepo, getCommitHistory, getFileHistory, type CommitMeta } from '$lib/server/repo';
+import { openFor, getCommitHistory, getFileHistory, type CommitMeta } from '$lib/server/repo';
 import { parseCommitMessage } from '$lib/server/commit-parse';
 
 /**
@@ -11,7 +11,7 @@ import { parseCommitMessage } from '$lib/server/commit-parse';
 const PAGE_SIZE = 50;
 
 export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
-	const remote = await openRepo(locals.db, params.repo);
+	const remote = await openFor(locals, params.repo);
 	if (!remote) throw error(404, 'Repository not found');
 
 	// We rely on the layout's HEAD lookup to pick a starting branch. If the

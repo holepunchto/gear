@@ -8,6 +8,7 @@ import b4a from 'b4a';
 import z32 from 'z32';
 import c from 'compact-encoding';
 import sodium from 'sodium-native';
+import Entity from 'hyperentity';
 import { Remote } from 'gip-remote';
 import { generateKeys, sign } from 'hypercore-sign-lib';
 import fs from 'fs';
@@ -301,6 +302,67 @@ test('a pear key in its directory signs in gear', async function (t) {
 	t.is(await kd.key.commit(proposal, [await dc.key.sign(proposal, dc.seat), response]), at);
 });
 
+test('a Pod of Devs signs a release with entity-derived seats', async function (t) {
+	const pod = await podOfDevs(t, 3, 2);
+	const { dc, kd, am, repo } = await create(t, pod.seats);
+
+	t.alike(
+		dc.key.core.manifest.signers.map((s) => z32.encode(s.publicKey)).sort(),
+		pod.seats.map((s) => z32.encode(s.publicKey)).sort(),
+		'the release key is built from exactly the Pod seats'
+	);
+	t.is(dc.key.quorum, pod.bar, 'and its quorum is the bar the Pod resolved');
+
+	const at = await repo.release('1.0.0');
+	await repo.commit('after the tag');
+
+	const proposal = await dc.key.propose(repo.key, 'v1.0.0');
+	const responses = [await dc.key.sign(proposal, dc.seat), await kd.key.sign(proposal, kd.seat)];
+	t.is(await am.key.commit(proposal, responses), at, 'two of the three Devs commit the release');
+
+	await dc.key.core.update({ wait: true });
+	t.is(dc.key.length, at, 'the release is signed to the length the tag first appears at');
+	t.ok(
+		b4a.equals(await dc.key.core.treeHash(at), await repo.core.treeHash(at)),
+		'and mirrors the repo there'
+	);
+
+	const signed = await am.key.repo();
+	t.alike(
+		signed.tags.map((tag) => tag.name),
+		['v1.0.0'],
+		'a peer reads the tag off the key without the Arc'
+	);
+});
+
+test('a Dev signs from any of its machines', async function (t) {
+	const pod = await podOfDevs(t, 3, 2);
+	const seat = pod.seats[1];
+
+	const elsewhere = new Corestore(await t.tmp());
+	await elsewhere.ready();
+	t.teardown(() => elsewhere.close(), { order: -1 });
+	const second = new Entity.Member({
+		store: elsewhere,
+		device: await deviceFor('a-second-machine'),
+		mnemonic: pod.phrases[1]
+	});
+	await second.ready();
+	t.teardown(() => second.close(), { order: -1 });
+
+	t.ok(b4a.equals(second.id, pod.devs[1].id), 'the same phrase is the same Dev on a new machine');
+	t.absent(
+		b4a.equals(second.device.identityPublicKey, pod.devs[1].device.identityPublicKey),
+		'on a device the Arc has never seen'
+	);
+
+	const fromThere = await releaseKeyPair(pod.phrases[1], pod.arc.id, 'platform');
+	t.ok(
+		b4a.equals(fromThere.publicKey, seat.publicKey),
+		'and derives the release key the Pod already seats, so the manifest needs no change'
+	);
+});
+
 // A testnet with two seeders standing in for blind peers, a repo owner and a
 // peer per seat, each holding the release key.
 async function create(t, seats = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair()]) {
@@ -440,3 +502,100 @@ async function publish(proposer, tag, signers, repo) {
 	for (const s of signers) responses.push(await s.key.sign(proposal, s.seat));
 	return proposer.key.commit(proposal, responses);
 }
+
+async function deviceFor(label) {
+	return Entity.IdentityKey.from({ seed: crypto.hash(b4a.from('gear-device-' + label)) });
+}
+
+async function admitTo(arc, member) {
+	const voters = () => {
+		const admin = arc.commissionFor('admin');
+		return admin ? admin.members : null;
+	};
+	const enlist = await arc.enlist(member.id, { signerPk: member.signer.publicKey });
+	const first = await arc.gatherCosigs(Entity.bodyHash(enlist.body), { voters: voters() });
+	const invite = await arc.commit('enlist', {
+		body: enlist.body,
+		cosigs: first.cosigs,
+		signerPk: member.signer.publicKey
+	});
+	const accept = await member.respondToEnlistment(invite);
+	const admit = await arc.admit(accept);
+	const second = await arc.gatherCosigs(Entity.bodyHash(admit.body), { voters: voters() });
+	await arc.commit('admit', { body: admit.body, cosigs: second.cosigs });
+}
+
+export async function releaseKeyPair(mnemonic, arcId, pod) {
+	const identity = await Entity.IdentityKey.from({ mnemonic });
+	const scope = b4a.concat([arcId, b4a.from('release/' + pod)]);
+	return Entity.deriveWriterKeyPair(identity.identityKeyPair, arcId, scope);
+}
+
+async function podOfDevs(t, count, threshold, name = 'platform') {
+	const store = new Corestore(await t.tmp());
+	await store.ready();
+	t.teardown(() => store.close(), { order: -1 });
+
+	const device = await deviceFor('founder');
+	const founder = new Entity.Member({ store: store.namespace('founder'), device });
+	const phrases = [founder.mnemonic];
+	await founder.ready();
+	t.teardown(() => founder.close(), { order: -1 });
+
+	const arc = new Entity({ store: store.namespace('arc'), device, entity: founder });
+	await arc.ready();
+	t.teardown(() => arc.close(), { order: -1 });
+
+	const devs = [founder];
+	for (let i = 1; i < count; i++) {
+		const own = await deviceFor('dev' + i);
+		const dev = new Entity.Member({ store: store.namespace('dev' + i), device: own });
+		phrases.push(dev.mnemonic);
+		await dev.ready();
+		t.teardown(() => dev.close(), { order: -1 });
+		await admitTo(arc, dev);
+		devs.push(dev);
+	}
+	await arc.update();
+
+	await (
+		await arc.commission({
+			name,
+			members: devs.map((dev) => ({ id: dev.id, weight: 1 })),
+			threshold
+		})
+	).commit();
+	await arc.update();
+
+	const pod = arc.commissionFor(name);
+	const seats = [];
+	for (const mnemonic of phrases) seats.push(await releaseKeyPair(mnemonic, arc.id, name));
+	return { arc, devs, phrases, seats, bar: pod.bar };
+}
+
+test('a Dev reopened from its phrase still derives its release key', async function (t) {
+	const store = new Corestore(await t.tmp());
+	await store.ready();
+	t.teardown(() => store.close(), { order: -1 });
+	const arcId = crypto.randomBytes(32);
+
+	const device = await deviceFor('first-machine');
+	const founding = new Entity.Member({ store: store.namespace('dev'), device });
+	const mnemonic = founding.mnemonic;
+	await founding.ready();
+	const id = b4a.from(founding.id);
+	const seat = await releaseKeyPair(mnemonic, arcId, 'platform');
+	t.is(founding.identity.identityKeyPair, null, 'the founding open drops the root private half');
+	await founding.close();
+
+	const again = new Entity.Member({ store: store.namespace('dev'), device, mnemonic });
+	await again.ready();
+	t.teardown(() => again.close(), { order: -1 });
+
+	t.ok(b4a.equals(again.id, id), 'reopening from the phrase is the same Dev');
+	t.is(again.identity.identityKeyPair, null, 'and a later open drops it too');
+	t.ok(
+		b4a.equals((await releaseKeyPair(mnemonic, arcId, 'platform')).publicKey, seat.publicKey),
+		'so the release key is derivable only while the phrase is in hand, never off the instance'
+	);
+});

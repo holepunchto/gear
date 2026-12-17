@@ -4,8 +4,9 @@ import fs from 'fs';
 import { spawn } from 'child_process';
 import Repo, { type Updater } from 'pear-repo';
 import { persistent } from 'bare-storage';
+import { storageDir as resolveStorage } from './storage.js';
 import { isBare, platform } from 'which-runtime';
-import type { GipDB } from './gip.js';
+import { resolveLink, type GipDB } from './gip.js';
 import { events } from './events.js';
 import { log, logError } from './log.js';
 import pkg from '../../../package.json' with { type: 'json' };
@@ -199,6 +200,7 @@ export function startUpdater(db: GipDB): Repo | null {
 		dir: storageDir(),
 		lifecycle: manifest.make.lifecycle,
 		confirm: false,
+		resolve: (link: { key: Uint8Array; name: string }) => resolveLink(link),
 		...stack(db)
 	});
 
@@ -453,7 +455,7 @@ export function canRestart(): boolean {
 }
 
 function storageDir(): string {
-	const dir = process.env.GEAR_STORAGE ?? path.join(persistent(), NAME);
+	const dir = resolveStorage() ?? path.join(persistent(), NAME);
 	fs.mkdirSync(dir, { recursive: true });
 	return dir;
 }

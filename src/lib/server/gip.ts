@@ -1,7 +1,10 @@
 import process from 'process';
 import { GipLocalDB } from 'gip-transport';
+import * as transport from 'gip-transport';
 import { isAndroid, isIOS } from 'which-runtime';
 import { persistent } from 'bare-storage';
+import { storageDir } from './storage.js';
+import { bootstrapNodes } from './testnet.js';
 import BlindPeering from 'blind-peering';
 import Wakeup from 'protomux-wakeup';
 import hid from 'hypercore-id-encoding';
@@ -24,14 +27,60 @@ const RETIRED_BLIND_PEERS = [
 
 const g = globalThis as unknown as { __gip?: Promise<GipDB> };
 
+const LOCK_TIMEOUT = 120_000;
+const LOCK_RETRY = 250;
+
+function isLockError(err: Error): boolean {
+	const given = (transport as { isLockError?: (err: Error) => boolean }).isLockError;
+	if (typeof given === 'function') return given(err);
+	const code = (err as { code?: string })?.code ?? '';
+	return code === 'EBUSY' || code === 'ELOCKED' || /lock/i.test(String(err?.message ?? ''));
+}
+
+export type RepoLink = { key: Uint8Array; name: string };
+export type Resolver = (
+	link: RepoLink
+) => Promise<{ key?: Uint8Array; fork?: number; length?: number } | null>;
+
+let resolver: Resolver | null = null;
+
+export function setResolver(fn: Resolver | null): void {
+	resolver = fn;
+}
+
+export function resolveLink(link: RepoLink) {
+	return resolver ? resolver(link) : Promise.resolve(null);
+}
+
+async function claim(dir: string | undefined): Promise<GipDB> {
+	const deadline = Date.now() + LOCK_TIMEOUT;
+
+	while (true) {
+		const bootstrap = bootstrapNodes();
+		const db = new GipLocalDB({
+			dir,
+			...(bootstrap ? { bootstrap } : {})
+		});
+		try {
+			await db.ready();
+			return db;
+		} catch (err) {
+			await db.close().catch(() => {});
+			if (!isLockError(err as Error) || Date.now() >= deadline) throw err;
+			log('gip db locked by a helper, waiting');
+			await new Promise((resolve) => setTimeout(resolve, LOCK_RETRY));
+		}
+	}
+}
+
 export function getDB(): Promise<GipDB> {
 	if (!g.__gip) {
-		// GEAR_STORAGE points the whole stack at another store — lets a dev
-		// server run beside a packaged app without fighting over ~/.gip.
-		const dir = process.env.GEAR_STORAGE ?? (isAndroid || isIOS ? persistent() : undefined);
-		const db = new GipLocalDB({ dir });
+		const dir =
+			storageDir(isAndroid || isIOS ? persistent : null) ?? (undefined as string | undefined);
 		log(`gip db opening (dir: ${dir ?? '~/.gip'})`);
-		g.__gip = db.ready().then(async () => {
+		const net = bootstrapNodes();
+		if (net) log(`on a bootstrap of its own (${net.map((n) => n.host + ':' + n.port).join(', ')})`);
+		g.__gip = claim(dir).then(async (db) => {
 			let changed = false;
 			for (const peer of RETIRED_BLIND_PEERS) {
 				if (await db.removeBlindPeer(peer)) changed = true;

@@ -8,7 +8,8 @@ import {
 	getFileMeta,
 	getFileMetaAt,
 	getFileHistory,
-	attachCommitsToTree
+	attachCommitsToTree,
+	openFor
 } from '$lib/server/repo';
 import { parseCommitMessage } from '$lib/server/commit-parse';
 
@@ -28,7 +29,7 @@ function isProbablyBinary(buf: Uint8Array) {
 }
 
 export const load: PageServerLoad = async ({ params, locals, parent }) => {
-	const remote = await openRepo(locals.db, params.repo);
+	const remote = await openFor(locals, params.repo);
 	if (!remote) throw error(404, 'Repository not found');
 
 	const drive = await openDrive(remote, params.ref);

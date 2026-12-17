@@ -122,6 +122,10 @@ declare module 'pear-repo' {
 			swarm?: unknown;
 			bootstrap?: unknown;
 			storage?: unknown;
+			resolve?: (link: {
+				key: Uint8Array;
+				name: string;
+			}) => Promise<{ key?: Uint8Array; fork?: number; length?: number } | null>;
 			home?: string;
 		});
 

@@ -48,9 +48,14 @@ if (pkg.upgrade.includes('<')) {
 }
 
 const local = Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })
-	.filter(([, spec]) => String(spec).startsWith('file:'))
-	.map(([name, spec]) => ({ name, spec, at: resolve(ROOT, String(spec).slice('file:'.length)) }))
-	.filter(({ at }) => at !== ROOT && !at.startsWith(ROOT + sep));
+	.map(([name, spec]) => ({ name, spec: String(spec) }))
+	.filter(({ spec }) => /^(?:git\+file:|file:|link:)/.test(spec))
+	.filter(({ spec }) => !spec.startsWith('git+file://pear/'))
+	.filter(({ spec }) => {
+		if (!spec.startsWith('file:')) return true;
+		const at = resolve(ROOT, spec.slice('file:'.length));
+		return at !== ROOT && !at.startsWith(ROOT + sep);
+	});
 
 if (local.length > 0 && !process.env.GEAR_LOCAL_DEPS) {
 	console.error(

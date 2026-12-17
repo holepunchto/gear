@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { openRepo, openDrive } from '$lib/server/repo';
+import { openRepo, openDrive, openFor } from '$lib/server/repo';
 
 /**
  * Raw file download.
@@ -13,7 +13,7 @@ import { openRepo, openDrive } from '$lib/server/repo';
  * default.
  */
 export const GET: RequestHandler = async ({ params, locals }) => {
-	const remote = await openRepo(locals.db, params.repo);
+	const remote = await openFor(locals, params.repo);
 	if (!remote) throw error(404, 'Repository not found');
 
 	const drive = await openDrive(remote, params.ref);

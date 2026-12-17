@@ -101,6 +101,8 @@
 						spellcheck="false"
 						placeholder="{repo || 'repo'}/stable"
 						class="h-11 rounded-[10px] border-0 bg-bg px-3 font-mono text-sm text-fg ring-1 ring-line-strong ring-inset placeholder:text-fg-3 focus:ring-2 focus:ring-accent-400/50 focus:outline-none sm:h-10"
+						autocapitalize="off"
+						autocorrect="off"
 					/>
 				</label>
 				<label class="flex flex-col gap-1.5 text-xs text-fg-2">

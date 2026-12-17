@@ -42,7 +42,7 @@
 
 <form method="POST" action="?/createKey" class="flex flex-col gap-4" use:enhance={submit}>
 	<p class="m-0 text-sm text-fg-2">
-		First, {repo}'s release key: a signed log of its releases. Pick who signs and how many must
+		First, {repo}'s release repo: a signed log of its releases. Pick who signs and how many must
 		agree before a tag becomes a release. Then pick the tag.
 	</p>
 	<label class="flex flex-col gap-1.5 text-xs text-fg-2 sm:max-w-[360px]">
@@ -54,6 +54,8 @@
 			autocomplete="off"
 			spellcheck="false"
 			class="h-11 rounded-[10px] border-0 bg-bg px-3 font-mono text-sm text-fg ring-1 ring-line-strong ring-inset placeholder:text-fg-3 focus:ring-2 focus:ring-accent-400/50 focus:outline-none sm:h-10"
+			autocapitalize="off"
+			autocorrect="off"
 		/>
 	</label>
 

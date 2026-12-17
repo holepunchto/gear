@@ -182,6 +182,7 @@ if (!pkg.scripts[script]) fail(`Missing package.json script: ${script}`);
 if (os === 'win32') addWindowsKit();
 run('npm', ['run', script, '--', ...metaFlags(), ...signingFlags()]);
 
+if (os === 'darwin') registerScheme();
 if (os === 'darwin') notarize();
 if (os === 'win32' && !process.env.WINDOWS_NO_SIGN) trustCertificate(exportCertificate());
 
@@ -191,6 +192,43 @@ if (!existsSync(built)) fail(`Expected artifact missing: ${built}`);
 console.log(`\n✓ ${host} → ${built}  (${((Date.now() - t0) / 1000).toFixed(1)}s)\n`);
 
 // ── macOS post-steps ──────────────────────────────────────────────────────────
+
+function registerScheme() {
+	const plist = join(out, artifact, 'Contents', 'Info.plist');
+	if (!existsSync(plist)) {
+		warn('skipping URL scheme — no Info.plist');
+		return;
+	}
+
+	const held = readFileSync(plist, 'utf8');
+	if (held.includes('CFBundleURLTypes')) return;
+
+	const block = [
+		'\t<key>CFBundleURLTypes</key>',
+		'\t<array>',
+		'\t\t<dict>',
+		'\t\t\t<key>CFBundleURLName</key>',
+		`\t\t\t<string>${pkg.productName} change link</string>`,
+		'\t\t\t<key>CFBundleTypeRole</key>',
+		'\t\t\t<string>Viewer</string>',
+		'\t\t\t<key>CFBundleURLSchemes</key>',
+		'\t\t\t<array>',
+		'\t\t\t\t<string>git+pear</string>',
+		'\t\t\t</array>',
+		'\t\t</dict>',
+		'\t</array>',
+		''
+	].join('\n');
+
+	const at = held.lastIndexOf('</dict>');
+	if (at === -1) {
+		warn('skipping URL scheme — unexpected Info.plist');
+		return;
+	}
+
+	writeFileSync(plist, held.slice(0, at) + block + held.slice(at));
+	section('registered git+pear:// with the bundle');
+}
 
 // bare-build signs the bundle but does not notarize it. An un-notarized app
 // trips Gatekeeper on first launch, and the OTA swap copies whatever is in the

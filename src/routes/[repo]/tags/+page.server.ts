@@ -1,6 +1,6 @@
 import { error, fail } from '@sveltejs/kit';
 import type { Actions } from './$types';
-import { openRepo } from '$lib/server/repo';
+import { openRepo, openFor } from '$lib/server/repo';
 import { createTag, TagError } from '$lib/server/tags.js';
 
 export const actions: Actions = {
@@ -9,7 +9,7 @@ export const actions: Actions = {
 		const name = String(form.get('name') ?? '').trim();
 		const target = String(form.get('target') ?? '').trim();
 
-		const remote = await openRepo(locals.db, params.repo);
+		const remote = await openFor(locals, params.repo);
 		if (!remote) throw error(404, 'Repository not found');
 
 		try {

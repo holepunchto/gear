@@ -23,8 +23,16 @@
 
 	onMount(liveReleases);
 
-	const active = $derived(data.keys.filter((k) => !k.archived));
 	const archived = $derived(data.keys.filter((k) => k.archived));
+
+	const GEAR = 'gear';
+	const signed = $derived(data.keys.filter((k) => !k.archived && k.role !== 'follower'));
+	const followed = $derived(data.keys.filter((k) => !k.archived && k.role === 'follower'));
+
+	const signers = $derived([...new Set([GEAR, ...signed.map((k) => k.signAs ?? GEAR)])]);
+
+	let using = $state(GEAR);
+	const active = $derived(signed.filter((k) => (k.signAs ?? GEAR) === using));
 
 	// Proposals from co-signers this device hasn't signed yet, on keys it
 	// still releases from.
@@ -36,7 +44,7 @@
 </script>
 
 <svelte:head>
-	<title>Release keys · Gear</title>
+	<title>Releases · Gear</title>
 </svelte:head>
 
 <main class="mx-auto flex max-w-[1280px] flex-col gap-8 px-4 pt-6 pb-20 sm:px-8 sm:pt-11">
@@ -61,11 +69,11 @@
 			<h1
 				class="m-0 font-display text-[40px] leading-none font-semibold tracking-[-0.04em] text-fg sm:text-[56px]"
 			>
-				Release keys
+				Releases
 			</h1>
 			<p class="m-0 max-w-[600px] text-base leading-relaxed text-fg-2">
-				A release key is a signed copy of a repo. You choose who signs and how many must agree. It
-				only moves to a new tag once enough of them have checked the repo on their own copy.
+				A release key signs releases. You choose who signs with it and how many must agree before a
+				repo moves to a new tag.
 			</p>
 		</div>
 		<a
@@ -125,11 +133,11 @@
 	{/each}
 
 	<section
-		aria-label="Paste a proposal"
+		aria-label="Multisig a release"
 		class="flex flex-col gap-3 rounded-2xl bg-surface p-5 ring-1 ring-line ring-inset"
 	>
 		<div class="flex flex-wrap items-baseline justify-between gap-2">
-			<h2 class="m-0 text-base font-semibold text-fg">Sign for someone</h2>
+			<h2 class="m-0 text-base font-semibold text-fg">Multisig a release</h2>
 			<span class="text-xs text-fg-3">
 				A co-signer sends you a proposal. Paste it here to check it and sign.
 			</span>
@@ -155,6 +163,8 @@
 				spellcheck="false"
 				placeholder="Paste a proposal"
 				class="min-w-0 flex-1 rounded-[10px] border-0 bg-bg px-3 py-2.5 font-mono text-[13px] text-fg ring-1 ring-line-strong ring-inset placeholder:text-fg-3 focus:ring-2 focus:ring-accent-400/50 focus:outline-none"
+				autocapitalize="off"
+				autocorrect="off"
 			/>
 			<button
 				type="submit"
@@ -178,21 +188,34 @@
 	<FollowKey action="?/follow" error={form?.follow?.error} />
 
 	<section aria-label="Your release keys" class="flex flex-col gap-3.5">
-		<div class="flex items-baseline gap-3.5">
-			<h2 class="m-0 text-xl font-semibold text-fg">Keys you own, sign for or follow</h2>
+		<div class="flex flex-wrap items-baseline gap-x-3.5 gap-y-2">
+			<h2 class="m-0 text-xl font-semibold text-fg">Releases you sign for</h2>
 			<span class="text-[13px] text-fg-3">
 				{active.length}
-				{active.length === 1 ? 'key' : 'keys'}
+				{active.length === 1 ? 'repo' : 'repos'}
 			</span>
+			{#if signers.length > 1}
+				<div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Signing key">
+					{#each signers as one (one)}
+						<button
+							type="button"
+							aria-pressed={using === one}
+							onclick={() => (using = one)}
+							class="tap-44 cursor-pointer rounded-lg px-2.5 py-1 text-[12.5px] font-semibold ring-1 ring-inset {using ===
+							one
+								? 'bg-surface-3 text-fg ring-line-strong'
+								: 'text-fg-2 ring-line hover:text-fg'}"
+						>
+							{one === GEAR ? 'Gear' : one}
+						</button>
+					{/each}
+				</div>
+			{/if}
 		</div>
 
 		{#if active.length === 0}
 			<div class="rounded-2xl bg-surface px-6 py-12 text-center ring-1 ring-line ring-inset">
-				<h3 class="m-0 text-base font-semibold text-fg">No release keys yet</h3>
-				<p class="mx-auto mt-1.5 max-w-md text-sm text-fg-2">
-					Make one for a repo you release from, paste a proposal a co-signer sent you, or follow
-					someone's key.
-				</p>
+				<h3 class="m-0 text-base font-semibold text-fg">Nothing signed with this key yet</h3>
 			</div>
 		{:else}
 			<ul
@@ -278,6 +301,32 @@
 			</ul>
 		{/if}
 	</section>
+
+	{#if followed.length > 0}
+		<section aria-label="Following" class="flex flex-col gap-3.5">
+			<div class="flex items-baseline gap-3.5">
+				<h2 class="m-0 text-xl font-semibold text-fg">Following</h2>
+				<span class="text-[13px] text-fg-3">
+					{followed.length}
+					{followed.length === 1 ? 'repo' : 'repos'}
+				</span>
+			</div>
+			<ul class="m-0 flex list-none flex-col gap-2 p-0">
+				{#each followed as k (k.key)}
+					<li>
+						<a
+							href="/releases/{k.key}"
+							class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-surface px-4 py-3 text-fg no-underline ring-1 ring-line transition-colors ring-inset hover:bg-surface-2"
+						>
+							<b class="min-w-0 flex-1 truncate text-[14px] font-semibold">{k.name}</b>
+							<span class="font-mono text-[12px] text-fg-3">{k.latest?.name ?? '—'}</span>
+							<span class="font-mono text-[11.5px] text-fg-3">{shortKey(k.key)}</span>
+						</a>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
 
 	{#if archived.length}
 		<section id="archived" aria-label="Archived release keys" class="flex flex-col gap-3.5">

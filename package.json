@@ -4,9 +4,10 @@
 	"description": "A P2P Git repository manager built on Pear",
 	"author": "Gear",
 	"version": "0.0.50",
-	"upgrade": "git+pear://1h13pndj47mtiem41nrxshm6na4pggqa5wx815ok7ubbbhyoyyfo/gear-demo",
+	"upgrade": "git+pear://8hwcm8bgjcbsjiujc9fzed3dnifaorajbjx348qo9u53zr15zwny/gear",
 	"type": "module",
 	"scripts": {
+		"start": "node scripts/start.js",
 		"ota": "node scripts/ota.js",
 		"mirror": "node scripts/mirror.js",
 		"backfill": "node scripts/backfill.js",
@@ -26,8 +27,11 @@
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"lint": "prettier --check .",
 		"format": "prettier --write .",
-		"test": "brittle-bare src/lib/server/releases/test.js src/lib/server/releases/test-store.js src/lib/server/releases/test-publishes.js src/lib/server/test-tags.js src/lib/server/test-newer-tags.js src/lib/server/test-release-names.js src/lib/test-release-flow.js",
-		"postinstall": "patch-package"
+		"test": "brittle-bare src/lib/test*.js src/lib/server/test*.js src/lib/server/users/test*.js src/lib/server/releases/test*.js",
+		"postinstall": "patch-package",
+		"test:ui": "brittle-node test/ui.test.js",
+		"test:drive": "brittle-node test/drive.test.js",
+		"test:screens": "brittle-node test/bench.test.js test/custody.test.js test/cr.test.js test/change.test.js test/ask.test.js test/settings.test.js test/repo-change.test.js test/stages.test.js test/pod-members.test.js test/pile.test.js test/land.test.js test/two-signers.test.js test/released.test.js test/sketch-door.test.js test/repo-section.test.js test/replicate.test.js"
 	},
 	"imports": {
 		"process": {
@@ -52,6 +56,7 @@
 		}
 	},
 	"dependencies": {
+		"autobee": "^2.14.0",
 		"b4a": "^1.9.0",
 		"bare-apk": "^0.1.4",
 		"bare-console": "^6.2.0",
@@ -72,8 +77,8 @@
 		"compact-encoding": "^3.7.0",
 		"corestore": "^7.12.0",
 		"gear-ota": "file:ota",
-		"gip-remote": "^2.4.0",
-		"gip-transport": "^3.2.1",
+		"gip-remote": "github:holepunchto/gip-remote#user-system",
+		"gip-transport": "github:holepunchto/gip-transport#entity-links",
 		"highlight.js": "11.12.0",
 		"hyper-multisig": "^2.5.0",
 		"hyperbee2": "^2.11.0",
@@ -84,6 +89,7 @@
 		"hypercore-signing-request": "^5.2.0",
 		"hyperdb": "^6.8.0",
 		"hyperdht": "^6.36.0",
+		"hyperentity": "git+file://pear/1rf3e39aqsckctwswptrs8pqficr1abfi1efnjuwe4mt9ipt1w1o/hyperentity",
 		"hyperswarm": "^4.17.0",
 		"node-emoji": "^2.2.0",
 		"pear-repo": "^0.0.3",

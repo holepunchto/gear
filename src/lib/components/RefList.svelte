@@ -10,7 +10,8 @@
 		headName = null,
 		kind,
 		emptyTitle,
-		emptyHint
+		emptyHint,
+		sketch = false
 	}: {
 		refs: RefEntry[];
 		repoName: string;
@@ -18,6 +19,7 @@
 		kind: 'branch' | 'tag';
 		emptyTitle: string;
 		emptyHint: string;
+		sketch?: boolean;
 	} = $props();
 
 	// Tags are versions — newest release first. Branches are navigation —
@@ -106,6 +108,20 @@
 						</div>
 					</div>
 					<div class="flex items-center gap-2">
+						{#if sketch}
+							<form method="POST" action="/{repoName}/change?/sketch" class="relative z-10">
+								<input type="hidden" name="ref" value={ref.name} />
+								<input type="hidden" name="then" value="change" />
+								<input type="hidden" name="says" value={ref.commit?.message?.subject || ref.name} />
+								<button
+									type="submit"
+									title="Open a CR on {ref.name}"
+									class="inline-flex cursor-pointer items-center rounded-lg bg-accent-400/12 px-3 py-1.5 text-[11.5px] font-semibold tracking-[0.045em] text-accent-200 ring-1 ring-accent-400/40 [font-variant-caps:small-caps] ring-inset hover:bg-accent-400/20"
+								>
+									CR
+								</button>
+							</form>
+						{/if}
 						<!-- Stretched link — the before: overlay makes the whole row navigate. -->
 						<a
 							href="/{repoName}/{ref.name}/"

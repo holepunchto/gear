@@ -26,8 +26,14 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const s = events.getStats();
 	const releases = await getReleases(locals.db);
 
+	const users = locals.users;
+
 	return {
+		joined: Boolean(users && users.joined),
+		devices: users && users.joined ? await users.devices().catch(() => []) : [],
 		identity: Id.encode(publicKey),
+		accountKeys: users && users.joined ? await users.signingKeys().catch(() => []) : [],
+		ownRule: users && users.joined ? users.ownRule() : null,
 		signingKey: releases.seatKey,
 		pearKeys: await releases.pearKeys(),
 		blindPeers,
@@ -48,6 +54,95 @@ export const load: PageServerLoad = async ({ locals }) => {
 };
 
 export const actions: Actions = {
+	deviceRequest: async ({ locals }) => {
+		const users = locals.users;
+		if (!users || !users.joined) return fail(403, { deviceRequest: { error: 'No Dev yet' } });
+		try {
+			return { deviceRequest: { ok: true, request: await users.deviceRequest() } };
+		} catch (err) {
+			return fail(400, { deviceRequest: { error: (err as Error).message } });
+		}
+	},
+
+	pairDevice: async ({ request, locals }) => {
+		const users = locals.users;
+		if (!users || !users.joined) return fail(403, { pairDevice: { error: 'No Dev yet' } });
+		const form = await request.formData();
+		try {
+			const out = await users.pairDevice(String(form.get('request') ?? ''));
+			if (!out.paired) return fail(409, { pairDevice: { error: 'That device was not taken in' } });
+			return { pairDevice: { ok: true } };
+		} catch (err) {
+			return fail(400, { pairDevice: { error: (err as Error).message } });
+		}
+	},
+
+	nameDevice: async ({ request, locals }) => {
+		const users = locals.users;
+		if (!users || !users.joined) return fail(403, { nameDevice: { error: 'No Dev yet' } });
+		const form = await request.formData();
+		try {
+			await users.nameDevice(String(form.get('member') ?? ''), String(form.get('name') ?? ''));
+			return { nameDevice: { ok: true } };
+		} catch (err) {
+			return fail(400, { nameDevice: { error: (err as Error).message } });
+		}
+	},
+
+	unpairDevice: async ({ request, locals }) => {
+		const users = locals.users;
+		if (!users || !users.joined) return fail(403, { unpairDevice: { error: 'No Dev yet' } });
+		const form = await request.formData();
+		try {
+			await users.unpairDevice(String(form.get('id') ?? ''));
+			return { unpairDevice: { ok: true } };
+		} catch (err) {
+			return fail(400, { unpairDevice: { error: (err as Error).message } });
+		}
+	},
+
+	addSigningKey: async ({ request, locals }) => {
+		const users = locals.users;
+		if (!users || !users.joined) return fail(403, { addSigningKey: { error: 'No Dev yet' } });
+		const form = await request.formData();
+		try {
+			const made = await users.addSigningKey(
+				String(form.get('name') ?? '').trim(),
+				Buffer.from(String(form.get('blob') ?? ''), 'base64')
+			);
+			return { addSigningKey: { ok: true, publicKey: made.publicKey } };
+		} catch (err) {
+			return fail(400, { addSigningKey: { error: (err as Error).message } });
+		}
+	},
+
+	setOwnRule: async ({ request, locals }) => {
+		const users = locals.users;
+		if (!users || !users.joined) return fail(403, { setOwnRule: { error: 'No account' } });
+		const form = await request.formData();
+		try {
+			await users.setOwnRule(String(form.get('threshold') ?? ''));
+			return { setOwnRule: { ok: true } };
+		} catch (err) {
+			return fail(400, { setOwnRule: { error: (err as Error).message } });
+		}
+	},
+
+	createSigningKey: async ({ request, locals }) => {
+		const users = locals.users;
+		if (!users || !users.joined) return fail(403, { createSigningKey: { error: 'No account' } });
+		const form = await request.formData();
+		try {
+			const made = await users.createSigningKey(
+				String(form.get('name') ?? '').trim(),
+				String(form.get('password') ?? '')
+			);
+			return { createSigningKey: { ok: true, publicKey: made.publicKey } };
+		} catch (err) {
+			return fail(400, { createSigningKey: { error: (err as Error).message } });
+		}
+	},
+
 	addPeer: async ({ request, locals }) => {
 		const form = await request.formData();
 		const peerKey = (form.get('peerKey') ?? '').toString().trim();

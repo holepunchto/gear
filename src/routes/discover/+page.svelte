@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { afterNavigate, goto } from '$app/navigation';
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import type { PageProps } from './$types';
 	import ReleaseLine from '$lib/components/releases/ReleaseLine.svelte';
@@ -10,6 +11,17 @@
 	type Sort = 'name' | 'size';
 
 	let { data }: PageProps = $props();
+
+	let manifest = $state<DiscoverRepo[] | null>(null);
+
+	onMount(async () => {
+		try {
+			const res = await fetch('/api/discover');
+			manifest = res.ok ? ((await res.json()).repos ?? []) : [];
+		} catch {
+			manifest = [];
+		}
+	});
 
 	let query = $state('');
 	let sort = $state<Sort>('name');
@@ -138,6 +150,8 @@
 			autocomplete="off"
 			spellcheck="false"
 			class="h-12 w-full rounded-xl border-0 bg-surface-2 pr-11 pl-11 text-[15px] text-fg ring-1 ring-line-strong ring-inset placeholder:text-fg-3 focus:ring-2 focus:ring-accent-400/50 focus:outline-none [&::-webkit-search-cancel-button]:appearance-none"
+			autocapitalize="off"
+			autocorrect="off"
 		/>
 		{#if query}
 			<button
@@ -151,7 +165,7 @@
 		{/if}
 	</label>
 
-	{#await data.discover}
+	{#if manifest === null}
 		<p class="m-0 h-9 w-48 animate-pulse-soft rounded bg-surface-3/60" aria-hidden="true"></p>
 		<ul
 			aria-label="Loading the manifest"
@@ -168,7 +182,8 @@
 				</li>
 			{/each}
 		</ul>
-	{:then all}
+	{:else}
+		{@const all = manifest}
 		{@const list = results(all)}
 		{@const owned = all.filter((r) => library.has(r.name)).length}
 		{@const largest = Math.max(1, ...all.map((r) => blocks(r.url)))}
@@ -361,5 +376,5 @@
 				{/each}
 			</ul>
 		{/if}
-	{/await}
+	{/if}
 </main>

@@ -5,6 +5,7 @@ declare global {
 		// interface Error {}
 		interface Locals {
 			db: import('$lib/server/gip').GipDB;
+			users: import('$lib/server/users/service.js').default | null;
 		}
 		// interface PageData {}
 		// interface PageState {}
