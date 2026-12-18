@@ -22,7 +22,6 @@
 	} from '$lib/releases';
 
 	// A release in progress, step by step: on its page in the repo and on
-	// /releases/<key>/<id>. Its forms post to that route's actions, so
 	// `actions` is its path when shown anywhere else. `close` leads with a
 	// close button back to the repo's releases.
 	let {
@@ -194,7 +193,7 @@
 				href="/releases/{key.key}"
 				class="flex min-h-10 items-center rounded-lg px-3 text-[13px] text-fg no-underline hover:bg-surface-3"
 			>
-				Release key {key.name}
+				Release repo {key.name}
 			</a>
 			{#if !published && !proposal.publishing}
 				<form method="POST" action="{actions}?/withdraw" use:enhance={submitting('withdraw')}>
@@ -354,6 +353,8 @@
 								required
 								autocomplete="off"
 								class="h-11 rounded-[10px] border-0 bg-bg px-3 text-sm text-fg ring-1 ring-line-strong ring-inset focus:ring-2 focus:ring-accent-400/50 focus:outline-none"
+								autocapitalize="off"
+								autocorrect="off"
 							/>
 						</label>
 					{/if}
@@ -440,7 +441,7 @@
 								<div class="flex flex-col gap-2">
 									<span class="text-xs text-fg-2">
 										{s.gear
-											? `Send ${signerName(s)} the Gear proposal. They paste it under Release keys, check it and sign.`
+											? `Send ${signerName(s)} the Gear proposal. They paste it under Change, check it and sign.`
 											: `Send ${signerName(s)} the Gear proposal if they use Gear, or the pear CLI command if they sign with a pear key.`}
 									</span>
 									<CopyField value={proposal.proposal} label="Gear proposal" />
@@ -467,6 +468,8 @@
 											spellcheck="false"
 											placeholder="Their signature or pear CLI response"
 											class="{field} font-mono"
+											autocapitalize="off"
+											autocorrect="off"
 										/>
 										<button
 											type="submit"

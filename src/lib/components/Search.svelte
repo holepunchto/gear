@@ -8,12 +8,12 @@
 		library = [],
 		autofocus = false,
 		onclose
-	} = $props<{
+	}: {
 		repos: DiscoverRepo[];
 		library?: string[];
 		autofocus?: boolean;
 		onclose?: () => void;
-	}>();
+	} = $props();
 
 	let query = $state('');
 	let inputEl = $state<HTMLInputElement | undefined>();
@@ -99,6 +99,9 @@
 			onkeydown={handleKeydown}
 			placeholder="Search repositories…"
 			class="w-full rounded-xl border border-neutral-700 bg-neutral-900 py-2.5 pr-16 pl-5 font-mono text-[15px] text-white shadow-md placeholder:text-neutral-600 focus:border-accent-500/70 focus:ring-2 focus:ring-accent-500/30 focus:outline-none"
+			autocapitalize="off"
+			autocorrect="off"
+			autocomplete="off"
 		/>
 
 		{#if ghost}

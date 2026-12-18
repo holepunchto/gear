@@ -23,6 +23,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 	let onStats: (() => void) | null = null;
 	let onRepo: ((payload: { name: string } & RepoStats) => void) | null = null;
 	let onSources: (() => void) | null = null;
+	let onSlate: (() => void) | null = null;
 	let onRelease: ((payload: { key: string }) => void) | null = null;
 	let onUpdate: ((state: UpdateState) => void) | null = null;
 	let onBuildLog: ((lines: string[]) => void) | null = null;
@@ -56,6 +57,9 @@ export const GET: RequestHandler = async ({ locals }) => {
 			onSources = () => send('sources', {});
 			events.on('sources', onSources);
 
+			onSlate = () => send('slate', {});
+			events.on('slate', onSlate);
+
 			// A release key changed: a new entry, proposal or signature.
 			onRelease = (payload) => send('release', payload);
 			events.on('release', onRelease);
@@ -86,6 +90,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 			if (onStats) events.off('stats', onStats);
 			if (onRepo) events.off('repo', onRepo);
 			if (onSources) events.off('sources', onSources);
+			if (onSlate) events.off('slate', onSlate);
 			if (onRelease) events.off('release', onRelease);
 			if (onUpdate) events.off('update', onUpdate);
 			if (onBuildLog) events.off('build-log', onBuildLog);
@@ -93,6 +98,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 			onStats = null;
 			onRepo = null;
 			onSources = null;
+			onSlate = null;
 			onRelease = null;
 			onUpdate = null;
 			onBuildLog = null;

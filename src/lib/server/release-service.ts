@@ -106,6 +106,14 @@ export type Pending = {
 // peers held a full copy before Gear stopped waiting.
 export type Published = { length: number; mirrored: boolean; at: number };
 
+export type Handover = (released: {
+	key: string;
+	repo: string;
+	tag: string;
+	commit: string;
+	remote: unknown;
+}) => Promise<unknown>;
+
 // Owner made the key here, signer holds a seat on it, follower only reads it.
 export type Role = 'owner' | 'signer' | 'follower';
 
@@ -130,7 +138,7 @@ export type KeySummary = {
 	share: string;
 	quorum: number;
 	signers: Signer[];
-	repo: { name: string; key: string } | null;
+	repo: { name: string; key: string; entity: string | null } | null;
 	length: number;
 	// The newest signed tag and how many tags are signed. `arriving` while the
 	// signed repo isn't all on this device yet.
@@ -209,7 +217,7 @@ type KeyRecord = {
 	namespace: string;
 	signers: string[];
 	quorum: number;
-	repo: { name: string; key: string } | null;
+	repo: { name: string; key: string; entity?: string | null } | null;
 	owner: boolean;
 	follower?: boolean;
 	labels: Record<string, string>;
@@ -385,7 +393,7 @@ class Releases {
 
 	private async record(key: string) {
 		const record = (await this.store.getKey(key)) as KeyRecord | null;
-		if (!record) throw new ReleaseError('Unknown release key');
+		if (!record) throw new ReleaseError('Unknown release repo');
 		return record;
 	}
 
@@ -421,6 +429,20 @@ class Releases {
 	// Keys for a repo, archived and revoked ones too.
 	async forRepo(repoKey: string): Promise<KeySummary[]> {
 		return (await this.listKeys()).filter((k) => k.repo?.key === repoKey);
+	}
+
+	async forName(name: string): Promise<KeySummary[]> {
+		return (await this.listKeys()).filter((k) => k.repo?.name === name);
+	}
+
+	async byName() {
+		const keys = await this.activeKeys();
+		const out: Record<string, RepoRelease> = {};
+		for (const [key, release] of Object.entries(repoReleases(keys))) {
+			const named = keys.find((one) => one.repo?.key === key);
+			if (named?.repo) out[named.repo.name] = release;
+		}
+		return out;
 	}
 
 	// Every signed tag, newest first. Empty while the signed repo is still
@@ -584,12 +606,21 @@ class Releases {
 	// The key's repo in the library, when it is still there under that key.
 	private async libraryRepo(record: KeyRecord) {
 		if (!record.repo) return null;
-		const remote = (await openRepo(this.db, record.repo.name)) as {
+		type Opened = {
 			core: { key: Uint8Array; length: number; writable: boolean };
 			getHead(): Promise<string | null>;
-		} | null;
-		if (!remote || z32.encode(remote.core.key) !== record.repo.key) return null;
-		return { name: record.repo.name, remote };
+		};
+		const remote = (await openRepo(this.db, record.repo.name)) as Opened | null;
+		if (remote && z32.encode(remote.core.key) === record.repo.key) {
+			return { name: record.repo.name, remote };
+		}
+		const gated = (await this.held?.(record.repo.name).catch(() => null)) as Opened | null;
+		if (gated) return { name: record.repo.name, remote: gated };
+		return null;
+	}
+
+	useHeld(fn: (name: string) => Promise<unknown>) {
+		this.held = fn;
 	}
 
 	private async candidates(summary: KeySummary): Promise<Candidates | null> {
@@ -669,7 +700,7 @@ class Releases {
 				me: key === me,
 				gear: key === me || (record.gear?.includes(key) ?? false)
 			})),
-			repo: record.repo
+			repo: record.repo && { ...record.repo, entity: record.repo.entity ?? null }
 		};
 		if (!record.mirror) {
 			return {
@@ -767,10 +798,15 @@ class Releases {
 			: undefined;
 		if (opts.signAs && !signAs) throw new ReleaseError(`No pear key named ${opts.signAs}`);
 
-		const entry = (await this.db.getCore(opts.repo, { server: false, client: false })) as {
+		let entry = (await this.db.getCore(opts.repo, { server: false, client: false })) as {
 			core: { key: Uint8Array };
 		} | null;
-		if (!entry) throw new ReleaseError('Pick a repo from your library');
+
+		if (!entry) {
+			const owned = this.owners ? await this.owners(opts.repo).catch(() => null) : null;
+			if (!owned) throw new ReleaseError('Pick a repo from your library');
+			entry = (await this.db.createRemote(opts.repo)) as unknown as { core: { key: Uint8Array } };
+		}
 
 		// Same signers, quorum and namespace make the same key. A live one is
 		// reused, and says it `existed`; an archived, revoked or old one is
@@ -798,7 +834,11 @@ class Releases {
 			namespace,
 			signers,
 			quorum: opts.quorum,
-			repo: { name: opts.repo, key: z32.encode(entry.core.key) },
+			repo: {
+				name: opts.repo,
+				key: z32.encode(entry.core.key),
+				entity: await this.ownerKey(opts.repo)
+			},
 			owner: true,
 			labels,
 			signAs,
@@ -813,7 +853,7 @@ class Releases {
 	// Proposes signing the repo up to where `tag` first appears, and signs it
 	// when this device holds a seat. `password` signs with a pear key. A
 	// signature that fails leaves the proposal made, with why in `error`.
-	async propose(key: string, tag: string, password?: string) {
+	async propose(key: string, tag: string, password?: string, { sign = true } = {}) {
 		const record = await this.canPropose(key, tag);
 		const repo = await this.libraryRepo(record);
 		if (!repo) throw new ReleaseError(`${record.repo!.name} is no longer in your library`);
@@ -850,7 +890,64 @@ class Releases {
 		} satisfies ProposalRecord);
 
 		events.emit('release', { key });
-		return { id, error: await this.signOwn(record, id, password) };
+		return { id, error: sign ? await this.signOwn(record, id, password) : null };
+	}
+
+	async openForTags(key: string, arrived: Set<string> | null = null) {
+		const summary = (await this.activeKeys()).find((one) => one.key === key);
+		if (!summary || summary.role === 'follower' || !summary.repo) return null;
+		if (summary.pending.length) return null;
+
+		const offer = await this.candidates(summary);
+		const tag = offer?.tags.find((one) => !arrived || arrived.has(one));
+		if (!tag) return null;
+
+		try {
+			const made = await this.propose(key, tag, undefined, { sign: false });
+			return { tag, id: made.id };
+		} catch (err) {
+			if (err instanceof ReleaseError) return { tag, id: null, error: err.message };
+			throw err;
+		}
+	}
+
+	async slateRows() {
+		const out: {
+			key: string;
+			proposal: string;
+			repo: string;
+			from: string;
+			says: string;
+			href: string;
+			needs: number;
+			approvals: number;
+			at: number;
+		}[] = [];
+
+		for (const key of await this.activeKeys()) {
+			if (key.role === 'follower' || key.format === 'old' || !key.repo) continue;
+			for (const held of key.pending) {
+				if (held.publishing) continue;
+				const enough = held.signed.length >= key.quorum;
+				if (held.signedByMe && !enough) continue;
+
+				const tag = held.release?.tag ?? '';
+				const what = held.release?.name || tag || 'a release';
+				out.push({
+					key: key.key,
+					proposal: held.id,
+					repo: key.repo.name,
+					from: key.name,
+					says: (enough ? 'Publish ' : 'Sign ') + what + ' for ' + key.repo.name,
+					href: (await this.releasePath(key.key, tag)) ?? '/releases/' + key.key,
+					needs: key.quorum,
+					approvals: held.signed.length,
+					at: held.added
+				});
+			}
+		}
+
+		return out;
 	}
 
 	// Make the tag on a repo this device owns, then propose it.
@@ -924,7 +1021,7 @@ class Releases {
 		if (!signers.includes(this.seatKey) && !pear) {
 			// It may be for a pear key of yours: hand back what the CLI signs.
 			throw new ReleaseError(
-				'Your Gear signing key is not one of the signers on this release key',
+				'Your Gear signing key is not one of the signers on this release repo',
 				{ request: ReleaseKey.request(proposal) }
 			);
 		}
@@ -1131,6 +1228,43 @@ class Releases {
 		return null;
 	}
 
+	private carried:
+		((name: string, request: Uint8Array, password: string) => Promise<Uint8Array>) | null = null;
+
+	private handover: Handover | null = null;
+
+	private owners: ((repo: string) => Promise<string | null>) | null = null;
+
+	useCarriedKeys(
+		sign: (name: string, request: Uint8Array, password: string) => Promise<Uint8Array>
+	) {
+		this.carried = sign;
+	}
+
+	private held: ((name: string) => Promise<unknown>) | null = null;
+
+	useHandover(carry: Handover) {
+		this.handover = carry;
+	}
+
+	useOwners(of: (repo: string) => Promise<string | null>) {
+		this.owners = of;
+	}
+
+	private async ownerKey(repo: string) {
+		if (!this.owners) return null;
+		return this.owners(repo).catch(() => null);
+	}
+
+	private async noteOwner(key: string, entity: string | null) {
+		if (!entity) return;
+		const record = (await this.store.getKey(key)) as KeyRecord | null;
+		if (!record?.repo || record.repo.entity === entity) return;
+		const next: KeyRecord = { ...record, repo: { ...record.repo, entity } };
+		await this.store.putKey(next);
+		events.emit('release', { key });
+	}
+
 	// With a pear key, `password` decrypts it for this one signature.
 	async sign(key: string, id: string, password?: string) {
 		const record = await this.mirror(key);
@@ -1163,11 +1297,20 @@ class Releases {
 		p: { proposal: string; tag: string | null },
 		password?: string
 	) {
-		if (!password) throw new ReleaseError(`Enter the password for your pear key ${pear.name}`);
+		if (!password) throw new ReleaseError(`Enter the password for your key ${pear.name}`);
 		await rk.inspect(p.proposal, { tag: p.tag });
 		const request = z32.decode(ReleaseKey.request(p.proposal)) as Uint8Array;
 		let response: string;
 		try {
+			if (this.carried) {
+				try {
+					response = z32.encode(await this.carried(pear.name, request, password));
+					ReleaseKey.verify(p.proposal, response);
+					return response;
+				} catch (err) {
+					if (/Wrong password|decryption failed/.test((err as Error).message)) throw err;
+				}
+			}
 			response = z32.encode(await signWithPearKey(pearDir(), pear.name, request, password));
 		} catch (err) {
 			const message = (err as Error).message;
@@ -1259,6 +1402,25 @@ class Releases {
 		}
 		await committing;
 		await this.markPublished(key, id, { length: rk.length, mirrored: true });
+		await this.handOver(record, p);
+	}
+
+	private async handOver(record: KeyRecord, p: ProposalRecord) {
+		if (!this.handover || !record.repo || !p.release?.tag) return;
+		const repo = await this.libraryRepo(record);
+		if (!repo) return;
+		try {
+			await this.handover({
+				key: record.key,
+				repo: repo.name,
+				tag: p.release.tag,
+				commit: p.release.commit,
+				remote: repo.remote
+			});
+			await this.noteOwner(record.key, await this.ownerKey(repo.name));
+		} catch (err) {
+			logError('handing the release over to the public repo', err);
+		}
 	}
 
 	// Keeps when it was first recorded as published.
@@ -1391,6 +1553,19 @@ export function repoReleases(keys: KeySummary[]) {
 	for (const k of live) {
 		const current = out[k.repo!.key];
 		if (k.retiredTo && k.latest && !current?.tag) out[k.repo!.key] = repoRelease(k);
+	}
+	return out;
+}
+
+export function releaseByName(keys: KeySummary[]) {
+	const out: Record<string, RepoRelease> = {};
+	const live = keys.filter((k) => k.format === 'mirror' && !k.revoked && !k.archived && k.repo);
+	for (const k of live) {
+		if (!k.retiredTo) out[k.repo!.name] ??= repoRelease(k);
+	}
+	for (const k of live) {
+		const current = out[k.repo!.name];
+		if (k.retiredTo && k.latest && !current?.tag) out[k.repo!.name] = repoRelease(k);
 	}
 	return out;
 }

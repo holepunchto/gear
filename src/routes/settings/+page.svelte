@@ -1,10 +1,13 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { showThreshold } from '$lib/threshold.js';
 	import { onMount, tick } from 'svelte';
 	import type { UpdateState } from '$lib/server/pear';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+
+	let makingKey = $state(false);
 
 	let submittingAdd = $state(false);
 	let copied = $state(false);
@@ -140,6 +143,18 @@
 		} catch {}
 	}
 
+	let copiedInvite = $state<string | null>(null);
+
+	async function copyInvite(id: string, link: string) {
+		try {
+			await navigator.clipboard.writeText(link);
+			copiedInvite = id;
+			setTimeout(() => (copiedInvite = null), 1200);
+		} catch {
+			copiedInvite = null;
+		}
+	}
+
 	let copiedSigningKey = $state(false);
 
 	let copiedPear = $state<string | null>(null);
@@ -181,18 +196,17 @@
 		</p>
 	</header>
 
-	<!-- IDENTITY -->
 	<section class="mb-5 overflow-hidden rounded-2xl bg-surface ring-1 ring-line ring-inset">
 		<div class="border-b border-line bg-surface-2 px-5 py-3.5">
-			<h2 class="m-0 text-base font-semibold text-fg">Identity</h2>
+			<h2 class="m-0 text-base font-semibold text-fg">This device</h2>
 			<p class="m-0 mt-0.5 text-xs text-neutral-400">
-				The public key shared with peers when you connect.
+				The key peers see when this machine connects. It stays on this machine.
 			</p>
 		</div>
 		<div class="px-5 py-5">
 			<div class="grid grid-cols-1 items-start gap-2 sm:grid-cols-[140px_1fr_auto] sm:gap-3">
 				<label for="identity" class="text-xs font-medium text-neutral-400 sm:pt-2">
-					Public key
+					Device key
 				</label>
 				<code
 					id="identity"
@@ -211,12 +225,159 @@
 		</div>
 	</section>
 
-	<!-- SIGNING KEY -->
+	{#if data.joined}
+		<section class="mb-5 overflow-hidden rounded-2xl bg-surface ring-1 ring-line ring-inset">
+			<div class="border-b border-line bg-surface-2 px-5 py-3.5">
+				<h2 class="m-0 text-base font-semibold text-fg">Machines</h2>
+			</div>
+			<div class="px-5 py-5">
+				{#if data.devices.length}
+					<ul class="m-0 mb-4 list-none space-y-2 p-0">
+						{#each data.devices as device (device.id)}
+							<li
+								class="flex items-center gap-3 rounded-[10px] bg-bg p-3 ring-1 ring-line-strong ring-inset"
+							>
+								<span
+									class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg {device.here
+										? 'bg-accent-400/12 text-accent-300'
+										: 'text-fg-3'}"
+								>
+									<svg
+										width="16"
+										height="16"
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="1.75"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										aria-hidden="true"
+									>
+										<rect x="3" y="4" width="18" height="12" rx="2" />
+										<path d="M8 20h8" />
+									</svg>
+								</span>
+								<div class="flex min-w-0 flex-1 flex-col gap-1">
+									<form
+										method="POST"
+										action="?/nameDevice"
+										use:enhance
+										class="flex min-w-0 items-center gap-1.5"
+									>
+										<input type="hidden" name="member" value={device.member} />
+										<input
+											name="name"
+											value={device.name}
+											placeholder="Unnamed machine"
+											maxlength="64"
+											aria-label="Name this machine"
+											class="min-w-0 flex-1 rounded-md border-0 bg-transparent px-1.5 py-0.5 text-[13.5px] font-medium text-fg ring-1 ring-transparent ring-inset placeholder:text-fg-3 hover:ring-line-strong focus:bg-surface-2 focus:ring-accent-400/40 focus:outline-none"
+											autocapitalize="off"
+											autocorrect="off"
+											autocomplete="off"
+										/>
+										<button
+											type="submit"
+											class="tap-44 shrink-0 cursor-pointer rounded-md px-2 py-1 text-[11px] font-semibold text-fg-3 hover:text-accent-300"
+										>
+											Save
+										</button>
+									</form>
+									<code class="min-w-0 font-mono text-[11.5px] break-all text-fg-3">
+										{device.id}
+									</code>
+								</div>
+								{#if device.revoked}
+									<span class="shrink-0 text-xs text-fg-3">Dropped</span>
+								{:else if device.here}
+									<span class="shrink-0 text-xs text-accent-300">Here</span>
+								{:else}
+									<form method="POST" action="?/unpairDevice" use:enhance class="shrink-0">
+										<input type="hidden" name="id" value={device.id} />
+										<button
+											type="submit"
+											aria-label="Drop this machine"
+											title="Drop"
+											class="tap-44 cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-semibold text-rose-400 ring-1 ring-rose-500/45 ring-inset hover:bg-rose-500/10"
+										>
+											Drop
+										</button>
+									</form>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+				{/if}
+
+				{#if form?.deviceRequest && 'request' in form.deviceRequest}
+					<div class="mb-3 rounded-xl bg-bg p-3 ring-1 ring-line-strong ring-inset">
+						<code
+							class="block rounded bg-surface-2 px-2 py-1.5 font-mono text-[11.5px] break-all text-neutral-100"
+						>
+							{form.deviceRequest.request}
+						</code>
+						<p class="m-0 mt-2 text-xs text-neutral-400">
+							Paste this into Machines on a machine that already holds the Dev.
+						</p>
+					</div>
+				{/if}
+
+				<div class="flex flex-wrap items-center gap-2">
+					<form method="POST" action="?/deviceRequest" use:enhance>
+						<button
+							type="submit"
+							class="tap-44 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-surface-3 px-3 py-2 text-xs font-medium text-fg ring-1 ring-line-strong ring-inset hover:bg-surface-4"
+						>
+							<svg
+								width="15"
+								height="15"
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.75"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								aria-hidden="true"
+							>
+								<rect x="3" y="4" width="18" height="12" rx="2" />
+								<path d="M8 20h8" />
+								<path d="M12 8v4M10 10h4" />
+							</svg>
+							Join this one
+						</button>
+					</form>
+					<form method="POST" action="?/pairDevice" use:enhance class="flex min-w-0 flex-1 gap-2">
+						<input
+							name="request"
+							placeholder="Code from the other machine"
+							class="min-w-0 flex-1 rounded-lg bg-bg px-2.5 py-2 text-xs text-neutral-100 ring-1 ring-line-strong outline-none ring-inset focus:ring-apricot-400/50"
+							autocapitalize="off"
+							autocorrect="off"
+							autocomplete="off"
+						/>
+						<button
+							type="submit"
+							class="tap-44 cursor-pointer rounded-lg px-3 py-2 text-xs font-medium text-fg-2 ring-1 ring-line-strong ring-inset hover:text-fg"
+						>
+							Let in
+						</button>
+					</form>
+				</div>
+				{#each ['deviceRequest', 'pairDevice', 'unpairDevice', 'nameDevice'] as act (act)}
+					{@const said = (form as Record<string, { error?: string }> | null)?.[act]}
+					{#if said && 'error' in said}
+						<p class="m-0 mt-2 text-xs text-red-400">{said.error}</p>
+					{/if}
+				{/each}
+			</div>
+		</section>
+	{/if}
+
 	<section class="mb-5 overflow-hidden rounded-2xl bg-surface ring-1 ring-line ring-inset">
 		<div class="border-b border-line bg-surface-2 px-5 py-3.5">
 			<h2 class="m-0 text-base font-semibold text-fg">Your signing keys</h2>
 			<p class="m-0 mt-0.5 text-xs text-neutral-400">
-				Send one to whoever sets up a release key, so they can add you as a signer. The Gear key's
+				Send one to whoever sets up a release repo, so they can add you as a signer. The Gear key's
 				secret half stays on this device; a pear key signs with its password.
 			</p>
 		</div>
@@ -262,6 +423,112 @@
 					<span class="font-mono">pear multisig keys list</span> shows them.
 				</p>
 			{/if}
+
+			many of your machines have to sign before a release of yours goes out. Takes the same P%±N as
+			a Pod's bar, because it is one. -->
+			{#if data.ownRule}
+				<div class="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+					<form
+						method="POST"
+						action="?/setOwnRule"
+						use:enhance
+						class="flex flex-wrap items-center gap-2"
+					>
+						<label for="own-rule" class="text-xs font-medium text-neutral-400">
+							A release of mine needs
+						</label>
+						<input
+							id="own-rule"
+							name="threshold"
+							value={showThreshold(data.ownRule.threshold) || data.ownRule.bar}
+							class="w-24 rounded-[10px] border-0 bg-bg px-2.5 py-2 font-mono text-[12.5px] text-neutral-100 ring-1 ring-line-strong ring-inset focus:ring-2 focus:ring-accent-400/50 focus:outline-none"
+							autocapitalize="off"
+							autocorrect="off"
+							autocomplete="off"
+						/>
+						<span class="text-xs text-neutral-400">
+							of {data.ownRule.machines} machine{data.ownRule.machines === 1 ? '' : 's'}
+						</span>
+						<button
+							type="submit"
+							class="tap-44 cursor-pointer rounded-lg bg-surface-3 px-3 py-2 text-xs font-semibold text-fg ring-1 ring-line-strong ring-inset hover:bg-surface-4"
+						>
+							Save
+						</button>
+					</form>
+					{#if form?.setOwnRule && 'error' in form.setOwnRule}
+						<p class="m-0 text-xs text-rose-300">{form.setOwnRule.error}</p>
+					{/if}
+				</div>
+			{/if}
+
+			machine is in front of you. Made here, used from the change that is being released. -->
+			<div class="mt-5 border-t border-line pt-4">
+				{#if data.accountKeys.length > 0}
+					<ul class="m-0 mb-3 flex list-none flex-col gap-2 p-0">
+						{#each data.accountKeys as key (key.publicKey)}
+							<li class="grid grid-cols-1 items-center gap-2 sm:grid-cols-[140px_1fr] sm:gap-3">
+								<span class="text-xs font-medium text-neutral-400">
+									release key <span class="font-mono text-fg-2">{key.name}</span>
+								</span>
+								<code
+									class="min-w-0 rounded-[10px] bg-bg px-3 py-2 font-mono text-[12.5px] break-all text-neutral-100 ring-1 ring-line-strong ring-inset"
+								>
+									{key.publicKey}
+								</code>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+
+				<form
+					method="POST"
+					action="?/createSigningKey"
+					use:enhance={() => {
+						makingKey = true;
+						return async ({ update }) => {
+							await update();
+							makingKey = false;
+						};
+					}}
+					class="flex flex-wrap items-center gap-2"
+				>
+					<label class="sr-only" for="key-name">Name</label>
+					<input
+						id="key-name"
+						name="name"
+						placeholder="release key name"
+						autocomplete="off"
+						required
+						class="w-[180px] min-w-0 rounded-[10px] border-0 bg-bg px-3 py-2 font-mono text-[12.5px] text-neutral-100 ring-1 ring-line-strong ring-inset placeholder:text-fg-3 focus:ring-2 focus:ring-accent-400/50 focus:outline-none"
+						autocapitalize="off"
+						autocorrect="off"
+					/>
+					<label class="sr-only" for="key-password">Password</label>
+					<input
+						id="key-password"
+						name="password"
+						type="password"
+						placeholder="password"
+						autocomplete="new-password"
+						required
+						class="w-[180px] min-w-0 rounded-[10px] border-0 bg-bg px-3 py-2 text-[12.5px] text-neutral-100 ring-1 ring-line-strong ring-inset placeholder:text-fg-3 focus:ring-2 focus:ring-accent-400/50 focus:outline-none"
+						autocapitalize="off"
+						autocorrect="off"
+					/>
+					<button
+						type="submit"
+						disabled={makingKey}
+						class="tap-44 cursor-pointer rounded-lg bg-accent-400/12 px-3.5 py-2 text-xs font-semibold text-accent-200 ring-1 ring-accent-400/40 ring-inset hover:bg-accent-400/20 disabled:opacity-60"
+					>
+						{makingKey ? 'Making…' : 'Make release key'}
+					</button>
+				</form>
+
+				{#if form?.createSigningKey && 'error' in form.createSigningKey}
+					<p class="m-0 mt-2 text-xs text-rose-300">{form.createSigningKey.error}</p>
+				{/if}
+			</div>
 		</div>
 	</section>
 
@@ -712,6 +979,8 @@
 					required
 					value={addPeerError?.value ?? ''}
 					class="min-w-0 rounded-[10px] border-0 bg-bg px-3 py-2 font-mono text-[12.5px] text-fg ring-1 ring-line-strong ring-inset placeholder:text-fg-3 focus:ring-2 focus:ring-accent-400/50 focus:outline-none"
+					autocapitalize="off"
+					autocorrect="off"
 				/>
 				<button
 					type="submit"

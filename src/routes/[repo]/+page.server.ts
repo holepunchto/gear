@@ -1,6 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { openRepo } from '$lib/server/repo';
+import { openFor, openRepo } from '$lib/server/repo';
 import { dismissPendingAdd } from '$lib/server/pending';
 
 // /[repo] — bounce to the default ref, or render the empty-repo state
@@ -61,7 +61,7 @@ export const actions: Actions = {
 			});
 		}
 
-		const src = await openRepo(locals.db, params.repo);
+		const src = await openFor(locals, params.repo);
 		if (!src) {
 			return fail(404, { fork: { error: 'Source repository not found', value: name } });
 		}

@@ -23,7 +23,10 @@
 		"../git-remote-punch-transport/**",
 		"../pear-repo/**",
 		"../pear-runtime/**",
-		"../pear-mobile/**"
+		"../pear-mobile/**",
+		"test/**/*.js",
+		"test/**/*.ts",
+		"test/**/*.svelte"
 	]
 	// Path aliases are handled by https://svelte.dev/docs/kit/configuration#alias
 	// except $lib which is handled by https://svelte.dev/docs/kit/configuration#files

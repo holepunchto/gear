@@ -12,7 +12,9 @@ export type PendingAdd = {
 	error: string | null;
 };
 
-type ParseLink = { _parseLink(link: string): { key: Uint8Array; name: string } };
+type ParseLink = {
+	_parseLink(link: string): Promise<{ key: Uint8Array; name: string }>;
+};
 
 // openRemote takes no signal, so a sync can't be cancelled. Past this long
 // without a new block the page says it stalled; the sync keeps running and
@@ -39,7 +41,7 @@ export function dismissPendingAdd(name: string) {
  * sync. A name already in the library or already syncing starts nothing.
  */
 export async function startAdd(db: GipDB, link: string, opts: { blindPeerKeys?: Uint8Array[] }) {
-	const { key, name } = (db as unknown as ParseLink)._parseLink(link);
+	const { key, name } = await (db as unknown as ParseLink)._parseLink(link);
 
 	if (adds.get(name)?.error === null) return name;
 	if ((await db.getRepoNames()).includes(name)) return name;

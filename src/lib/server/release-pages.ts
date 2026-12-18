@@ -6,19 +6,17 @@ import {
 	type Releases
 } from '$lib/server/release-service';
 
-// What a release's pages load, in the repo and under /releases.
-
 const CHANGES_CAP = 100;
 
 // A release in progress: its flow.
 export async function proposalPage(
 	releases: Releases,
-	params: { key: string; id: string },
+	params: { repo: string; id: string },
 	url: URL
 ) {
 	const [key, proposal] = await Promise.all([
-		releases.getKey(params.key),
-		releases.getProposal(params.key, params.id)
+		releases.getKey(params.repo),
+		releases.getProposal(params.repo, params.id)
 	]).catch((err) => {
 		if (err instanceof ReleaseError) throw error(404, err.message);
 		throw err;
@@ -26,17 +24,17 @@ export async function proposalPage(
 
 	// Inspecting replicates the staging core, so it streams in after paint.
 	const inspection: Promise<Inspection> = releases
-		.inspect(params.key, params.id)
+		.inspect(params.repo, params.id)
 		.catch((err) => ({ ok: false, error: (err as Error).message, checks: [] }));
 	const changes: Promise<Changes | null> = releases
-		.proposalChanges(params.key, params.id)
+		.proposalChanges(params.repo, params.id)
 		.catch(() => null);
 
 	return {
 		seat: releases.seatKey,
 		key,
 		proposal,
-		response: await releases.myResponse(params.key, params.id),
+		response: await releases.myResponse(params.repo, params.id),
 		inspection,
 		changes,
 		app: key.repo ? await releases.app(key.repo.name) : null,
@@ -46,10 +44,10 @@ export async function proposalPage(
 }
 
 // A signed release.
-export async function signedPage(releases: Releases, params: { key: string; tag: string }) {
+export async function signedPage(releases: Releases, params: { repo: string; tag: string }) {
 	const [key, { release, newer, older }] = await Promise.all([
-		releases.getKey(params.key),
-		releases.release(params.key, params.tag)
+		releases.getKey(params.repo),
+		releases.release(params.repo, params.tag)
 	]).catch((err) => {
 		if (err instanceof ReleaseError) throw error(404, err.message);
 		throw err;

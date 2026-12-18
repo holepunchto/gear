@@ -509,3 +509,46 @@ export async function findReadme(
 
 	return { name: candidate.name, content: data.toString('utf8') };
 }
+
+export async function hasRefs(remote: unknown): Promise<boolean> {
+	const r = remote as RemoteWithDB;
+	if (!r?._db) return false;
+	for (const collection of ['@gip/branches', '@gip/tags']) {
+		try {
+			for await (const row of r._db.find(collection, {}, { limit: 1 })) {
+				if (row) return true;
+			}
+		} catch {
+			continue;
+		}
+	}
+	return false;
+}
+
+export async function openFor(
+	locals: App.Locals,
+	name: string
+): Promise<Awaited<ReturnType<typeof openRepo>>> {
+	const ready = (locals as unknown as { usersReady?: () => Promise<unknown> }).usersReady;
+	const users = locals.users ?? ((await ready?.()) as typeof locals.users) ?? null;
+	const held = users as unknown as {
+		joined?: boolean;
+		ownerOf: (n: string) => Promise<unknown>;
+		holdingOf: (e: unknown, n: string) => Promise<object>;
+		repo: (n: string, o: object) => Promise<{ remote?: unknown }>;
+	} | null;
+
+	if (held?.joined) {
+		const owner = await held.ownerOf(name).catch(() => null);
+		if (owner) {
+			const open = await held.repo(name, await held.holdingOf(owner, name)).catch(() => null);
+			if (open?.remote && (await hasRefs(open.remote))) {
+				return open.remote as Awaited<ReturnType<typeof openRepo>>;
+			}
+			const library = await openRepo(locals.db, name);
+			if (library) return library;
+			if (open?.remote) return open.remote as Awaited<ReturnType<typeof openRepo>>;
+		}
+	}
+	return openRepo(locals.db, name);
+}

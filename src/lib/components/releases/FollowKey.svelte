@@ -9,13 +9,13 @@
 </script>
 
 <section
-	aria-label="Follow a release key"
+	aria-label="Follow a release repo"
 	class="flex flex-col gap-3 rounded-2xl bg-surface p-5 ring-1 ring-line ring-inset"
 >
 	<div class="flex flex-wrap items-baseline justify-between gap-2">
-		<h2 class="m-0 text-base font-semibold text-fg">Follow a release key</h2>
+		<h2 class="m-0 text-base font-semibold text-fg">Follow Release Repo</h2>
 		<span class="text-xs text-fg-3">
-			Someone shares a key or a share link. Following it shows its releases here, read-only.
+			Read-only. Same as Sync Repo, for a repo whose releases are multi-signed.
 		</span>
 	</div>
 	<form
@@ -39,6 +39,8 @@
 			spellcheck="false"
 			placeholder="git+pear://…?release=… or a release key"
 			class="min-w-0 flex-1 rounded-[10px] border-0 bg-bg px-3 py-2.5 font-mono text-[13px] text-fg ring-1 ring-line-strong ring-inset placeholder:text-fg-3 focus:ring-2 focus:ring-accent-400/50 focus:outline-none"
+			autocapitalize="off"
+			autocorrect="off"
 		/>
 		<button
 			type="submit"

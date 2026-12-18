@@ -7,11 +7,84 @@
 	import { onMount } from 'svelte';
 	import GearLogo from '$lib/GearLogo.svelte';
 	import Search from '$lib/components/Search.svelte';
+	import SlateStrip from '$lib/components/SlateStrip.svelte';
+	import { slide } from 'svelte/transition';
 	import type { UpdateState } from '$lib/server/pear';
 
 	let { children, data } = $props();
 
 	let overlayOpen = $state(false);
+	let discover = $state<{ name: string; url: string; description?: string | null }[] | null>(null);
+
+	async function manifest() {
+		if (discover) return;
+		try {
+			const res = await fetch('/api/discover');
+			discover = res.ok ? ((await res.json()).repos ?? []) : [];
+		} catch {
+			discover = [];
+		}
+	}
+	let slateOpen = $state(page.url.pathname === '/slate');
+
+	let slate = $state<import('$lib/slate').SlateRow[]>([]);
+	let busy = $state(false);
+
+	const waiting = $derived(slate.length);
+
+	async function refresh() {
+		try {
+			const res = await fetch('/api/slate');
+			if (res.ok) slate = (await res.json()).rows ?? slate;
+		} catch {}
+	}
+
+	async function many(ids: string[]) {
+		if (busy || !ids.length) return;
+		busy = true;
+		const held = slate;
+		const want = new Set(ids);
+		slate = slate.filter((row) => !want.has(row.id));
+		try {
+			const res = await fetch('/api/slate', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ ids, act: 'approve' })
+			});
+			if (!res.ok) throw new Error(String(res.status));
+			await refresh();
+		} catch {
+			slate = held;
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function act(id: string, which: 'approve' | 'deny') {
+		if (busy) return;
+		busy = true;
+		const held = slate;
+		slate = slate.filter((row) => row.id !== id);
+		try {
+			const res = await fetch('/api/slate', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ id, act: which })
+			});
+			if (!res.ok) throw new Error(String(res.status));
+			await refresh();
+		} catch {
+			slate = held;
+		} finally {
+			busy = false;
+		}
+	}
+
+	const slateFull = $derived(page.url.pathname === '/slate');
+
+	$effect(() => {
+		if (slateFull && !slateOpen) slateOpen = true;
+	});
 
 	// Live peer count — SSR gives us the initial value, then an EventSource
 	// subscription to /api/events keeps it fresh. Auto-reconnects on drop.
@@ -62,16 +135,37 @@
 		red: 'text-red-300 ring-red-400/40 bg-red-400/10'
 	};
 
+	let bar = $state<HTMLElement>();
+
+	$effect(() => {
+		const head = bar;
+		if (!head) return;
+		const set = () =>
+			document.documentElement.style.setProperty('--app-header', head.offsetHeight + 'px');
+		set();
+		const watch = new ResizeObserver(set);
+		watch.observe(head);
+		return () => watch.disconnect();
+	});
+
 	onMount(() => {
 		function handleGlobalKeydown(e: KeyboardEvent) {
 			if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
 				e.preventDefault();
 				overlayOpen = true;
+				manifest();
+			} else if ((e.metaKey || e.ctrlKey) && e.key === 'j') {
+				e.preventDefault();
+				slateOpen = !slateOpen;
 			} else if (e.key === 'Escape' && overlayOpen) {
 				overlayOpen = false;
+			} else if (e.key === 'Escape' && slateOpen) {
+				slateOpen = false;
 			}
 		}
 		document.addEventListener('keydown', handleGlobalKeydown);
+
+		refresh();
 
 		const es = new EventSource('/api/events');
 		es.addEventListener('stats', (e) => {
@@ -86,6 +180,7 @@
 		// An OTA config block arrived — re-run loads so the discover manifest
 		// (the search overlay's data) reflects it immediately.
 		es.addEventListener('sources', () => invalidateAll());
+		es.addEventListener('slate', () => refresh());
 		let fade: ReturnType<typeof setTimeout> | null = null;
 		es.addEventListener('update', (e) => {
 			try {
@@ -115,12 +210,10 @@
 		}
 	});
 
-	// Repo pages live under the library, so Library stays lit everywhere but
-	// Settings, Discover and Releases.
 	const onSettings = $derived(page.url.pathname.startsWith('/settings'));
 	const onDiscover = $derived(page.url.pathname === '/discover');
 	const onReleases = $derived(page.url.pathname.startsWith('/releases'));
-	const onLibrary = $derived(!onSettings && !onDiscover && !onReleases);
+	const onBench = $derived(!onSettings && !onDiscover && !onReleases && !slateFull);
 
 	async function copyIdentity() {
 		try {
@@ -199,6 +292,7 @@
 	></div>
 
 	<header
+		bind:this={bar}
 		class="sticky top-0 z-10 border-b border-line bg-bg/70 pt-[env(safe-area-inset-top)] backdrop-blur-md"
 	>
 		<div class="flex items-center gap-3 px-4 py-3 sm:gap-5 sm:px-8 sm:py-3.5">
@@ -214,12 +308,12 @@
 			<nav aria-label="Main" class="hidden items-center gap-1 sm:flex">
 				<a
 					href="/"
-					class="rounded-lg px-3 py-[7px] text-sm font-medium no-underline transition-colors {onLibrary
+					class="rounded-lg px-3 py-[7px] text-sm font-medium no-underline transition-colors {onBench
 						? 'bg-white/6 text-fg'
 						: 'text-fg-2 hover:text-fg'}"
-					aria-current={onLibrary ? 'page' : undefined}
+					aria-current={onBench ? 'page' : undefined}
 				>
-					Library
+					Bench
 				</a>
 				<a
 					href="/discover"
@@ -243,7 +337,10 @@
 
 			<button
 				type="button"
-				onclick={() => (overlayOpen = true)}
+				onclick={() => {
+					overlayOpen = true;
+					manifest();
+				}}
 				title="Search repositories (⌘K)"
 				class="hidden h-[38px] min-w-0 flex-[1_1_320px] cursor-pointer items-center gap-2.5 rounded-[10px] bg-surface-2 px-3 text-left text-fg-3 ring-1 ring-line-strong transition-colors ring-inset hover:text-fg-2 sm:flex"
 			>
@@ -335,37 +432,40 @@
 				</a>
 				<button
 					type="button"
-					onclick={copyIdentity}
+					onclick={() => (slateOpen = !slateOpen)}
+					aria-label="Slate"
+					aria-expanded={slateOpen || slateFull}
+					title="Slate (⌘J)"
 					class="tap-44 h-8 w-8 shrink-0 cursor-pointer rounded-full bg-[conic-gradient(from_200deg,#23cc94,#407e62,#fb923c,#23cc94)] p-0.5 sm:h-[38px] sm:w-[38px]"
-					title={copiedIdentity
-						? 'Copied'
-						: `Your public key — click to copy (${data.identityShort})`}
-					aria-label="Copy public key"
 				>
 					<span
-						class="flex h-full w-full items-center justify-center rounded-full bg-surface font-mono text-[11px] font-semibold text-fg sm:text-xs"
+						class="flex h-full w-full items-center justify-center rounded-full bg-surface font-mono text-[11px] font-semibold tabular-nums {slateOpen ||
+						slateFull
+							? 'text-fg'
+							: 'text-fg-2'} sm:text-xs"
 					>
-						{#if copiedIdentity}
-							<svg
-								width="13"
-								height="13"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="3"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								aria-hidden="true"
-							>
-								<path d="M5 13l4 4L19 7" />
-							</svg>
+						{#if waiting > 0}
+							{waiting}
 						{:else}
-							<span aria-hidden="true">{avatarInitials}</span>
+							<span class="h-[7px] w-[7px] rounded-full bg-accent-400" aria-hidden="true"></span>
 						{/if}
 					</span>
 				</button>
 			</div>
 		</div>
+
+		{#if slateOpen}
+			<div transition:slide={{ duration: 160 }} class="border-t border-line">
+				<SlateStrip
+					rows={slate}
+					startFull={slateFull}
+					onclose={() => (slateOpen = false)}
+					onapprove={(id: string) => act(id, 'approve')}
+					onpass={(id: string) => act(id, 'deny')}
+					onapproveall={(ids: string[]) => many(ids)}
+				/>
+			</div>
+		{/if}
 	</header>
 
 	<nav
@@ -374,12 +474,12 @@
 	>
 		<a
 			href="/"
-			class="flex flex-col items-center justify-center gap-[3px] rounded-2xl text-[11px] no-underline {onLibrary
+			class="flex flex-col items-center justify-center gap-[3px] rounded-2xl text-[11px] no-underline {onBench
 				? 'bg-accent-400/12 font-semibold text-accent-300'
 				: 'font-medium text-fg-2'}"
-			aria-current={onLibrary ? 'page' : undefined}
+			aria-current={onBench ? 'page' : undefined}
 		>
-			{@render navIcon('library')}Library
+			{@render navIcon('library')}Bench
 		</a>
 		<a
 			href="/discover"
@@ -401,7 +501,10 @@
 		</a>
 		<button
 			type="button"
-			onclick={() => (overlayOpen = true)}
+			onclick={() => {
+				overlayOpen = true;
+				manifest();
+			}}
 			class="flex cursor-pointer flex-col items-center justify-center gap-[3px] rounded-2xl text-[11px] font-medium text-fg-2"
 		>
 			{@render navIcon('search')}Search
@@ -433,21 +536,22 @@
 			<div
 				class="relative z-10 flex max-h-[calc(100vh-6rem)] w-full max-w-[640px] flex-col overflow-hidden rounded-2xl bg-surface-2 shadow-[inset_0_0_0_1px_rgb(93_221_173/0.2),0_24px_60px_rgb(0_0_0/0.6)]"
 			>
-				{#await data.discover}
+				{#if discover === null}
 					<div aria-label="Loading repositories" class="flex flex-col gap-3 p-4">
 						<span class="h-11 animate-pulse-soft rounded-xl bg-surface-3"></span>
 						{#each { length: 4 }, i (i)}
 							<span class="h-16 animate-pulse-soft rounded-lg bg-surface-3/60"></span>
 						{/each}
 					</div>
-				{:then repos}
+				{:else}
+					{@const repos = discover}
 					<Search
 						{repos}
 						library={data.repoNames}
 						autofocus={true}
 						onclose={() => (overlayOpen = false)}
 					/>
-				{/await}
+				{/if}
 			</div>
 		</div>
 	{/if}

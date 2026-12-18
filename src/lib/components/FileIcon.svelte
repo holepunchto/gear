@@ -1,14 +1,6 @@
 <script lang="ts" module>
 	type Kind =
-		| 'code'
-		| 'native'
-		| 'json'
-		| 'doc'
-		| 'license'
-		| 'config'
-		| 'shell'
-		| 'image'
-		| 'lock';
+		'code' | 'native' | 'json' | 'doc' | 'license' | 'config' | 'shell' | 'image' | 'lock';
 
 	// Quiet tints from the palette. Mint stays for live things (and folders),
 	// so code gets apricot and the rest sit near the neutral text tones.

@@ -84,12 +84,10 @@
 
 <section
 	aria-label="Replication"
-	class="mb-7 flex flex-wrap overflow-hidden rounded-2xl bg-linear-to-b from-surface-2 to-[#0b120e] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06),0_20px_60px_rgb(0_0_0/0.35)]"
+	class="flex flex-wrap overflow-hidden rounded-2xl bg-linear-to-b from-surface-2 to-[#0b120e] shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06),0_20px_60px_rgb(0_0_0/0.35)]"
 >
-	<div
-		class="flex min-w-0 flex-[1_1_560px] flex-col justify-center gap-3 p-3.5 sm:gap-3.5 sm:px-6 sm:py-[22px]"
-	>
-		<div class="flex flex-wrap items-baseline justify-between gap-3 text-xs sm:text-sm">
+	<div class="flex min-w-0 flex-[1_1_240px] flex-col justify-center gap-2.5 p-3.5 sm:p-4">
+		<div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs">
 			<div class="flex min-w-0 items-center gap-2 sm:gap-2.5">
 				<span
 					aria-hidden="true"
@@ -109,9 +107,8 @@
 				</span>
 			</div>
 			{#if length > 0}
-				<span class="font-mono text-xs text-fg-2 sm:text-[13px]">
+				<span class="font-mono text-[11.5px] text-fg-2">
 					<b class="font-medium text-fg"><Ticker value={held} /></b> / {length.toLocaleString()}
-					blocks
 				</span>
 			{/if}
 		</div>
@@ -123,11 +120,11 @@
 				: buckets
 					? `Whole repo: ${held} of ${length} blocks held locally`
 					: `Newest blocks: ${Math.min(contiguous, length)} of ${length} held locally`}
-			class="grid grid-cols-[repeat(32,minmax(0,1fr))] gap-0.5 sm:grid-cols-[repeat(64,minmax(0,1fr))] sm:gap-[3px]"
+			class="grid grid-cols-[repeat(32,minmax(0,1fr))] gap-[2px] sm:grid-cols-[repeat(64,minmax(0,1fr))]"
 		>
 			{#each cells as c, i (c.b)}
 				<span
-					class="h-3 rounded-[2px] sm:h-3.5 sm:rounded-[3px] {i < CELLS / 2 ? 'max-sm:hidden' : ''}
+					class="h-2.5 rounded-[2px] {i < CELLS / 2 ? 'max-sm:hidden' : ''}
 					{c.state === 'held'
 						? 'bg-accent-400/60'
 						: c.state === 'remote'
@@ -146,35 +143,21 @@
 				></span>
 			{/each}
 		</div>
-
-		<div class="hidden flex-wrap gap-[18px] text-xs text-fg-3 {length > 0 ? 'sm:flex' : ''}">
-			<span class="flex items-center gap-1.5">
-				<span aria-hidden="true" class="h-2.5 w-2.5 rounded-[3px] bg-accent-400/60"></span>Held
-				locally
-			</span>
-			<span class="flex items-center gap-1.5">
-				<span
-					aria-hidden="true"
-					class="h-2.5 w-2.5 rounded-[3px] bg-accent-100 shadow-[0_0_8px_#23cc94]"
-				></span>Just arrived
-			</span>
-			<span class="flex items-center gap-1.5">
-				<span aria-hidden="true" class="h-2.5 w-2.5 rounded-[3px] bg-neutral-800"></span>Remote only
-			</span>
-		</div>
 	</div>
 
 	<div
-		class="hidden min-w-[280px] flex-[0_1_380px] items-center gap-5 border-l border-line px-6 py-[22px] sm:flex"
+		class="hidden flex-[1_1_100%] items-center gap-3 border-t border-line px-3.5 py-3 sm:flex sm:px-4"
 	>
 		<PeerConstellation
 			{peers}
+			width={62}
+			height={52}
 			label="You and {peers} peer{peers === 1 ? '' : 's'} replicating this repo"
 		/>
-		<div class="flex flex-col gap-2 text-[13px] text-fg-2">
-			<span>
-				<b class="font-display text-xl font-semibold text-fg"><Ticker value={peers} /></b>
-				peer{peers === 1 ? '' : 's'} on this repo
+		<div class="flex min-w-0 flex-col text-[12px] leading-snug text-fg-3">
+			<span class="text-fg-2">
+				<b class="font-display text-[15px] font-semibold text-fg"><Ticker value={peers} /></b>
+				peer{peers === 1 ? '' : 's'}
 			</span>
 			<span>{writable ? 'You are the writer' : 'Read-only copy'}</span>
 		</div>

@@ -65,6 +65,8 @@
 			spellcheck="false"
 			placeholder="v1.0.0"
 			class="{field} sm:flex-[1_1_160px]"
+			autocapitalize="off"
+			autocorrect="off"
 		/>
 		{#if !commit}
 			<label class="sr-only" for="tag-target">Tag what</label>
@@ -86,6 +88,8 @@
 					title="The full 40-character commit id"
 					placeholder="Full commit id"
 					class="{field} sm:flex-[2_1_240px]"
+					autocapitalize="off"
+					autocorrect="off"
 				/>
 			{/if}
 		{/if}

@@ -13,9 +13,20 @@
 	import CopyButton from '$lib/components/releases/CopyButton.svelte';
 	import { liveReleases, multisig } from '$lib/releases';
 
-	let { children, data }: { children: Snippet; data: { repo: any } } = $props();
+	let {
+		children,
+		data
+	}: {
+		children: Snippet;
+		data: {
+			repo: any;
+			account?: { joined: boolean };
+			moved?: { destination: string; name?: string } | null;
+		};
+	} = $props();
 
 	const repo = $derived(data.repo);
+	const moved = $derived(data.moved);
 
 	// Fork UI state — we capture errors directly in the enhance callback
 	// since the form action lives on a different route than the pages the
@@ -209,7 +220,6 @@
 		};
 	});
 
-	// The Releases tab and a release's page under it.
 	function inReleases(p: string) {
 		return p === `/${repo.name}/releases` || p.startsWith(`/${repo.name}/releases/`);
 	}
@@ -222,9 +232,11 @@
 				!p.endsWith('/branches') &&
 				!p.endsWith('/tags') &&
 				!p.endsWith('/commits') &&
-				!inReleases(p) &&
 				!p.endsWith('/settings') &&
-				!p.includes('/commit/')
+				!p.includes('/commit/') &&
+				!inReleases(p) &&
+				p !== `/${repo.name}/change` &&
+				!p.startsWith(`/${repo.name}/change/`)
 		},
 		{
 			label: 'Commits',
@@ -247,6 +259,12 @@
 			match: (p: string) => p.endsWith('/tags')
 		},
 		{
+			label: 'Change',
+			href: `/${repo.name}/change`,
+			count: repo.changes ?? 0,
+			match: (p: string) => p === `/${repo.name}/change` || p.startsWith(`/${repo.name}/change/`)
+		},
+		{
 			label: 'Releases',
 			href: `/${repo.name}/releases`,
 			release: repo.release,
@@ -265,6 +283,35 @@
 <svelte:head>
 	<title>{repo.name} · Gear</title>
 </svelte:head>
+
+{#if moved}
+	<div
+		role="status"
+		class="mx-auto mt-4 flex w-full max-w-[1280px] flex-wrap items-center gap-3 rounded-xl bg-apricot-400/[0.07] px-4 py-3 ring-1 ring-apricot-400/40 ring-inset"
+	>
+		<svg
+			width="17"
+			height="17"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="1.75"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+			class="shrink-0 text-apricot-300"
+			aria-hidden="true"
+		>
+			<path d="M4 12h12" />
+			<path d="m12 6 6 6-6 6" />
+		</svg>
+		<p class="m-0 min-w-0 flex-1 text-[13px] text-apricot-100">This repo moved.</p>
+		<code
+			class="min-w-0 flex-[1_1_240px] truncate rounded-lg bg-bg px-2.5 py-1.5 font-mono text-[12px] text-neutral-200 ring-1 ring-line-strong select-all ring-inset"
+		>
+			git+pear://{moved.destination}
+		</code>
+	</div>
+{/if}
 
 <main class="mx-auto max-w-[1280px] px-4 pt-4 pb-20 sm:px-8 sm:pt-9">
 	<nav class="mb-3.5 flex items-center gap-1 text-sm text-neutral-500">
@@ -526,6 +573,8 @@
 				required
 				pattern="[a-zA-Z0-9_\-]+"
 				class="min-w-0 rounded-md border border-neutral-800 bg-neutral-950 px-3 py-2 font-mono text-[13px] text-white placeholder:text-neutral-600 focus:border-accent-500 focus:ring-4 focus:ring-accent-500/20 focus:outline-none"
+				autocapitalize="off"
+				autocorrect="off"
 			/>
 			<button
 				type="submit"
@@ -547,30 +596,18 @@
 		</form>
 	{/if}
 
-	{#if !repo.error}
-		<ReplicationPanel
-			length={liveLength}
-			contiguous={liveContiguous}
-			held={liveHeld}
-			buckets={liveBuckets}
-			peers={livePeers}
-			writable={repo.writable}
-			fresh={freshBlocks}
-			last={lastAppend}
-			{now}
-		/>
-	{/if}
-
 	<nav
 		aria-label="Repository"
 		hidden={repo.syncing}
-		class="-mx-4 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0"
+		style="top: var(--app-header, 0px)"
+		class="sticky z-[8] -mx-4 mb-6 overflow-x-auto bg-bg/95 px-4 py-2 backdrop-blur-md sm:mx-0 sm:px-0"
 	>
 		<div class="inline-flex gap-0.5 rounded-xl bg-surface p-1 ring-1 ring-line ring-inset">
 			{#each tabs as tab}
 				{@const active = tab.match(page.url.pathname)}
 				<a
 					href={tab.href}
+					data-sveltekit-noscroll
 					aria-current={active ? 'page' : undefined}
 					class="inline-flex h-11 shrink-0 items-center rounded-[9px] px-3.5 text-[13px] whitespace-nowrap no-underline transition-colors sm:h-[34px]
 						{active
@@ -604,8 +641,24 @@
 		</div>
 	</nav>
 
+	{#if !repo.error}
+		<div class="mb-6 lg:hidden">
+			<ReplicationPanel
+				length={liveLength}
+				contiguous={liveContiguous}
+				held={liveHeld}
+				buckets={liveBuckets}
+				peers={livePeers}
+				writable={repo.writable}
+				fresh={freshBlocks}
+				last={lastAppend}
+				{now}
+			/>
+		</div>
+	{/if}
+
 	<div class="flex flex-wrap items-start gap-6">
-		<div class="min-w-0 flex-[999_1_640px]">
+		<div class="min-h-[calc(100vh-var(--app-header,0px)-220px)] min-w-0 flex-[999_1_640px]">
 			{#if repo.error}
 				<div class="rounded-2xl bg-surface px-6 py-16 text-center ring-1 ring-line ring-inset">
 					<h3 class="m-0 text-lg font-semibold text-fg">Couldn't add {repo.name}</h3>
@@ -641,6 +694,19 @@
 			{/if}
 		</div>
 		<aside class="hidden min-w-0 flex-[1_1_300px] flex-col gap-4 lg:flex">
+			{#if !repo.error}
+				<ReplicationPanel
+					length={liveLength}
+					contiguous={liveContiguous}
+					held={liveHeld}
+					buckets={liveBuckets}
+					peers={livePeers}
+					writable={repo.writable}
+					fresh={freshBlocks}
+					last={lastAppend}
+					{now}
+				/>
+			{/if}
 			<LiveActivity items={activity} {now} />
 			{#if repo.release}
 				<ReleaseCard release={repo.release} repo={repo.name} />

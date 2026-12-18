@@ -91,6 +91,8 @@
 				}
 			}}
 			class="h-11 min-w-0 flex-[1_1_300px] rounded-[10px] border-0 bg-bg px-3 font-mono text-[13px] text-fg ring-1 ring-line-strong ring-inset placeholder:text-fg-3 focus:ring-2 focus:ring-accent-400/50 focus:outline-none"
+			autocapitalize="off"
+			autocorrect="off"
 		/>
 		<label class="sr-only" for="signer-name">Their name</label>
 		<input
@@ -99,6 +101,8 @@
 			autocomplete="off"
 			placeholder="Name (only on this device)"
 			class="h-11 min-w-0 flex-[1_1_180px] rounded-[10px] border-0 bg-bg px-3 text-[13px] text-fg ring-1 ring-line-strong ring-inset placeholder:text-fg-3 focus:ring-2 focus:ring-accent-400/50 focus:outline-none"
+			autocapitalize="off"
+			autocorrect="off"
 		/>
 		<button
 			type="button"

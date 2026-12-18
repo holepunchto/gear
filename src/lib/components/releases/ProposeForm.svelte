@@ -66,6 +66,8 @@
 				bind:value={password}
 				autocomplete="off"
 				class="{field} font-sans sm:max-w-[320px]"
+				autocapitalize="off"
+				autocorrect="off"
 			/>
 		</label>
 	{/if}
@@ -140,6 +142,8 @@
 						spellcheck="false"
 						placeholder="v1.0.0"
 						class="{field} sm:flex-1"
+						autocapitalize="off"
+						autocorrect="off"
 					/>
 					<label class="sr-only" for="new-target-{key.key}">At the head of</label>
 					<select
@@ -169,8 +173,8 @@
 			</form>
 		{:else if candidates.tags.length === 0}
 			<p class="m-0 text-sm text-fg-2">
-				You don't own {candidates.repo}, so its owner has to push the next tag. It shows up here
-				once they do.
+				Nothing to release yet — no unreleased tag for {candidates.repo} has reached this copy. A tag
+				pushed by whoever holds the repo turns up here, ready to sign.
 			</p>
 		{/if}
 	{/if}

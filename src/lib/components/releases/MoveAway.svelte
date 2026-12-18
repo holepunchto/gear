@@ -138,6 +138,8 @@
 								autocomplete="off"
 								spellcheck="false"
 								class="h-11 rounded-[10px] border-0 bg-bg px-3 font-mono text-sm text-fg ring-1 ring-line-strong ring-inset focus:ring-2 focus:ring-accent-400/50 focus:outline-none sm:h-10"
+								autocapitalize="off"
+								autocorrect="off"
 							/>
 						</label>
 						<SignerList bind:signers bind:quorum />
@@ -240,7 +242,7 @@
 					<span class="text-sm font-semibold text-fg">Archive</span>
 					<span class="text-xs leading-normal text-fg-3">
 						Hides <span class="font-mono">{key.name}</span> from {where}, its badges and Your
-						releases on this device. Its history stays under Archived on Release keys, and you can
+						releases on this device. Its history stays under Archived on Change, and you can
 						unarchive it any time.
 					</span>
 				</div>

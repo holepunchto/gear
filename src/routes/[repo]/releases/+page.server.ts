@@ -1,12 +1,36 @@
-import { redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
+import Id from 'hypercore-id-encoding';
 import type { Actions, PageServerLoad } from './$types';
 import { failure, getReleases, type Releases } from '$lib/server/release-service';
+
+async function owner(locals: App.Locals, name: string) {
+	const ready = (locals as unknown as { usersReady?: () => Promise<unknown> }).usersReady;
+	const users = locals.users ?? ((await ready?.()) as typeof locals.users) ?? null;
+	if (!users || !users.joined) return null;
+
+	const held = await users.ownerOf(name).catch(() => null);
+	if (!held) return null;
+
+	const seen = await users
+		.visibility(held, name)
+		.catch(() => ({ state: 'unpublished', key: null }));
+
+	const waiting = await users.pendingListing(held, name).catch(() => null);
+
+	return {
+		kind: users.kindOf(held),
+		url: users.publicUrl(held, name),
+		state: seen.state,
+		key: seen.key ? Id.encode(seen.key) : null,
+		waiting: waiting ? { what: waiting.what, needs: waiting.needs, votes: waiting.votes } : null
+	};
+}
 
 export const load: PageServerLoad = async ({ locals, parent, depends }) => {
 	depends('releases');
 	const { repo } = await parent();
 	const releases = await getReleases(locals.db);
-	const keys = await releases.forRepo(repo.key);
+	const keys = await releases.forName(repo.name);
 	// Retired and revoked keys go after the ones releases come from.
 	const active = keys
 		.filter((k) => !k.archived && k.format === 'mirror')
@@ -14,6 +38,7 @@ export const load: PageServerLoad = async ({ locals, parent, depends }) => {
 	return {
 		keys: await Promise.all(active.map((k) => releases.details(k.key))),
 		archived: keys.filter((k) => k.archived).length,
+		owner: await owner(locals, repo.name),
 		// With no key yet, New release makes one first.
 		setup:
 			active.length === 0 ? { seat: releases.seatKey, pearKeys: await releases.pearKeys() } : null
@@ -21,6 +46,52 @@ export const load: PageServerLoad = async ({ locals, parent, depends }) => {
 };
 
 export const actions: Actions = {
+	publish: async ({ request, locals, params }) => {
+		const users = locals.users;
+		if (!users || !users.joined) return fail(403, { publish: { error: 'No Dev yet' } });
+
+		const form = await request.formData();
+		const key = String(form.get('key') ?? '').trim();
+		if (!key) return fail(400, { publish: { error: 'A release key is required' } });
+
+		const held = await users.ownerOf(params.repo).catch((err: Error) => err);
+		if (held instanceof Error) return fail(409, { publish: { error: held.message } });
+		if (!held) return fail(404, { publish: { error: 'Nothing here holds ' + params.repo } });
+
+		try {
+			const out = await users.publish(held, params.repo, Id.decode(key));
+			if (!out.listed) {
+				return fail(409, {
+					publish: { error: 'needs ' + out.bar + ' approvals before it is public' }
+				});
+			}
+			return { publish: { ok: true, url: users.publicUrl(held, params.repo) } };
+		} catch (err) {
+			return failure('publish', err);
+		}
+	},
+
+	unpublish: async ({ locals, params }) => {
+		const users = locals.users;
+		if (!users || !users.joined) return fail(403, { unpublish: { error: 'No Dev yet' } });
+
+		const held = await users.ownerOf(params.repo).catch(() => null);
+		if (!held) return fail(404, { unpublish: { error: 'Nothing here holds ' + params.repo } });
+
+		try {
+			const out = await users.unpublish(held, params.repo);
+			if (!out.listed) return fail(404, { unpublish: { error: 'this one is not published' } });
+			if (!out.delisted) {
+				return fail(409, {
+					unpublish: { error: 'needs ' + out.bar + ' approvals before it stops publishing' }
+				});
+			}
+			return { unpublish: { ok: true } };
+		} catch (err) {
+			return failure('unpublish', err);
+		}
+	},
+
 	// The repo's first release key. The tab goes on to the release.
 	createKey: async ({ request, locals, params }) => {
 		const form = await request.formData();

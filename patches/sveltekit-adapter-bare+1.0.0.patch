@@ -1,0 +1,105 @@
+diff --git a/node_modules/sveltekit-adapter-bare/files/index.js b/node_modules/sveltekit-adapter-bare/files/index.js
+index b360783..77809bf 100644
+--- a/node_modules/sveltekit-adapter-bare/files/index.js
++++ b/node_modules/sveltekit-adapter-bare/files/index.js
+@@ -3,7 +3,6 @@ import process from 'bare-process'
+ import { webcrypto } from 'bare-crypto'
+ import { Window, WebView } from 'bare-native'
+ import { command, flag } from 'paparam'
+-import { handler } from 'HANDLER'
+ import BackHandler from '#navigation'
+ 
+ globalThis.crypto = webcrypto
+@@ -19,10 +18,31 @@ const cmd = command(
+   flag('--port <port>', 'Port to listen on (0 = random, OS-assigned)').default('0'),
+   flag('--width <px>', 'Window width').default('WINDOW_WIDTH'),
+   flag('--height <px>', 'Window height').default('WINDOW_HEIGHT'),
+-  flag('--inspectable', 'Enable WebView inspector')
++  flag('--inspectable', 'Enable WebView inspector'),
++  // Read off Bare.argv by the app itself rather than from here, but they have
++  // to be declared: paparam bails on a flag it was not told about, and a bail
++  // happens before the server listens, so an undeclared flag is an app that
++  // never starts.
++  flag('--storage <dir>', 'Where the stack keeps its store'),
++  flag('--bootstrap <nodes>', 'DHT bootstrap nodes, host:port, comma separated'),
++  flag('--drive', 'Let a test hand the page a flow to run'),
++  // The window half on its own, pointed at a server that is already running.
++  // A webview only draws under this runtime's event loop, so a test that drives
++  // the real UI has to come through here; with --url it comes through without
++  // this build having to be the one under test.
++  flag('--url <url>', 'Open a window on this URL instead of serving one')
+ )
+ 
+-cmd.parse(process.argv.slice(2), { run: false })
++// Under a runtime that loads a script, argv is [runtime, script, ...flags]; in a
++// packaged build there is no script, so argv is [binary, ...flags]. A fixed
++// slice(2) is right for one and eats the first flag of the other, and paparam
++// bails on what is left — which, since the bail happens before the server
++// listens, is an app that does not start at all. Parsing from the first flag is
++// right for both.
++const args = process.argv.slice(1)
++const first = args.findIndex((arg) => String(arg).startsWith('-'))
++
++cmd.parse(first === -1 ? [] : args.slice(first), { run: false })
+ 
+ const host = cmd.flags.host ?? '0.0.0.0'
+ const requested_port = Number(cmd.flags.port ?? 0)
+@@ -30,6 +50,10 @@ const width = Number(cmd.flags.width ?? WINDOW_WIDTH)
+ const height = Number(cmd.flags.height ?? WINDOW_HEIGHT)
+ const inspectable = cmd.flags.inspectable === true || WINDOW_INSPECTABLE
+ 
++const only_url = typeof cmd.flags.url === 'string' ? cmd.flags.url : null
++
++let handler = null
++
+ const server = http.createServer((req, res) => {
+   handler(req, res, () => {
+     res.statusCode = 404
+@@ -81,16 +105,11 @@ async function shutdown() {
+ process.on('SIGINT', shutdown)
+ process.on('SIGTERM', shutdown)
+ 
+-server.listen(requested_port, host, () => {
+-  // `port: 0` asks the OS for a free port; read the real one back so the
+-  // WebView connects to the actual listening port.
+-  const { port } = server.address()
+-  console.log(`Listening on http://${host}:${port}`)
+-
++function show(url) {
+   win = new Window(width, height)
+   const webView = new WebView()
+   win.content(webView)
+-  webView.loadURL(`http://localhost:${port}`)
++  webView.loadURL(url)
+   if (inspectable) webView.inspectable(true)
+ 
+   // AppKitWindow (macOS) emits 'will-close' when the user clicks the red X.
+@@ -102,6 +121,27 @@ server.listen(requested_port, host, () => {
+       'javascript:(function(){var e=new CustomEvent("bare:back",{cancelable:true,bubbles:true});window.dispatchEvent(e);if(!e.defaultPrevented)history.back()})()'
+     )
+   })
+-})
++}
++
++if (only_url) {
++  console.log(`Opening ${only_url}`)
++  show(only_url)
++  // A window is not a handle the loop counts. When this build is serving, the
++  // server holds it open; a window-only run has nothing else to.
++  setInterval(() => {}, 60000)
++} else {
++  // Imported here rather than at the top: importing it starts the stack, and a
++  // window-only run has no business opening anyone's store.
++  handler = (await import('HANDLER')).handler
++
++  server.listen(requested_port, host, () => {
++    // `port: 0` asks the OS for a free port; read the real one back so the
++    // WebView connects to the actual listening port.
++    const { port } = server.address()
++    console.log(`Listening on http://${host}:${port}`)
++
++    show(`http://localhost:${port}`)
++  })
++}
+ 
+ export { server }

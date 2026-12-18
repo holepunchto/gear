@@ -17,12 +17,12 @@ export const load: PageServerLoad = async ({ locals, params, parent, depends, ur
 		return {
 			view: 'flow' as const,
 			pick,
-			...(await proposalPage(releases, { key: found.key, id: found.id }, url))
+			...(await proposalPage(releases, { repo: found.key, id: found.id }, url))
 		};
 	}
 	return {
 		view: 'signed' as const,
 		pick,
-		...(await signedPage(releases, { key: found.key, tag: params.tag }))
+		...(await signedPage(releases, { repo: found.key, tag: params.tag }))
 	};
 };

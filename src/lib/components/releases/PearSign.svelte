@@ -44,6 +44,8 @@
 				autocomplete="off"
 				spellcheck="false"
 				class="h-11 rounded-[10px] border-0 bg-surface px-3 font-mono text-[13px] text-fg ring-1 ring-line-strong ring-inset focus:ring-2 focus:ring-accent-400/50 focus:outline-none sm:h-9 sm:max-w-[240px]"
+				autocapitalize="off"
+				autocorrect="off"
 			/>
 		</label>
 		<CopyField value={command} label="pear multisig sign command" />

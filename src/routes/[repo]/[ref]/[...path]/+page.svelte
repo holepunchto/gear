@@ -261,14 +261,16 @@
 									<FileIcon name={item.name} />
 								{/if}
 							</td>
-							<td class="w-1/3 max-w-0 py-3 pr-4 pl-3 align-middle">
+							<td class="w-1/3 max-w-0 pr-4 pl-3 align-middle">
 								<!-- Stretched link — the before: overlay makes the whole row navigate. -->
-								<a
-									href="/{repoName}/{ref}{item.path}"
-									class="block truncate font-medium text-fg no-underline before:absolute before:inset-0 hover:text-accent-300"
-								>
-									{item.name}
-								</a>
+								<div class="relative py-3">
+									<a
+										href="/{repoName}/{ref}{item.path}"
+										class="block truncate font-medium text-fg no-underline before:absolute before:inset-0 hover:text-accent-300"
+									>
+										{item.name}
+									</a>
+								</div>
 							</td>
 							<td class="hidden max-w-0 py-3 pr-4 align-middle text-[13px] text-fg-2 sm:table-cell">
 								{#if item.commit}

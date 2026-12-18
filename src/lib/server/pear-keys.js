@@ -66,16 +66,27 @@ function publicKey(bytes) {
  * @param {string} password
  * @returns {Promise<Uint8Array>} the response
  */
+export async function pearBlob(dir, name) {
+	if (!NAME.test(name)) throw new Error('Not a pear key name');
+	return fs.promises.readFile(path.join(dir, name));
+}
+
 export async function signWithPearKey(dir, name, request, password) {
 	if (!NAME.test(name)) throw new Error('Not a pear key name');
 	const encrypted = await fs.promises.readFile(path.join(dir, name));
+	return signWithBlob(encrypted, request, password);
+}
+
+export async function signWithBlob(encrypted, request, password) {
+	if (!encrypted || !encrypted.byteLength) throw new Error('No key bytes to sign with');
+	const held = b4a.from(encrypted);
 	const bytes = b4a.from(password);
 	const pwd = sodium.sodium_malloc(bytes.byteLength);
 	pwd.set(bytes);
 	sodium.sodium_memzero(bytes);
 	try {
-		return await sign(request, encrypted, pwd);
+		return await sign(request, held, pwd);
 	} finally {
-		sodium.sodium_memzero(encrypted);
+		sodium.sodium_memzero(held);
 	}
 }

@@ -49,7 +49,7 @@
 					.join(' · ')}
 			</span>
 		{/if}
-		<a href="/releases" class="ml-auto text-[13px] font-medium no-underline">All release keys →</a>
+		<a href="/releases" class="ml-auto text-[13px] font-medium no-underline">All releases →</a>
 	</div>
 	<ul
 		class="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] gap-3 p-0"

@@ -11,6 +11,7 @@
 	repoName={data.repo.name}
 	headName={data.repo.head}
 	kind="branch"
+	sketch={Boolean(data.steward)}
 	emptyTitle="No branches"
 	emptyHint="This repository has no branches yet. Push a ref to see it here."
 />
