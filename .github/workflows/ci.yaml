@@ -66,6 +66,15 @@ jobs:
             echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           fi
 
+      - name: Fetch the pear dependency
+        timeout-minutes: 5
+        shell: bash
+        env:
+          GIP_NO_UPDATES: 1
+        run: |
+          git clone git+pear://1rf3e39aqsckctwswptrs8pqficr1abfi1efnjuwe4mt9ipt1w1o/hyperentity .deps/hyperentity
+          npm pkg set dependencies.hyperentity=file:.deps/hyperentity
+
       - name: Install w/ dev deps
         timeout-minutes: 8
         env:
