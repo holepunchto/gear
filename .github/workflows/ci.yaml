@@ -67,7 +67,9 @@ jobs:
           fi
 
       - name: Install w/ dev deps
-        run: npm install
+        uses: holepunchto/actions/install-npm-dependencies@v1
+        with:
+          allow-git: all
 
       - name: Build ${{ matrix.host }}
         run: npm run make -- --host ${{ matrix.host }} -y
