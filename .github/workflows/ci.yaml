@@ -67,6 +67,9 @@ jobs:
           fi
 
       - name: Install w/ dev deps
+        timeout-minutes: 8
+        env:
+          GIP_NO_UPDATES: 1
         run: npm install
 
       - name: Build ${{ matrix.host }}
