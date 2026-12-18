@@ -16,9 +16,17 @@
 	let {
 		children,
 		data
-	}: { children: Snippet; data: { repo: any; account?: { joined: boolean } } } = $props();
+	}: {
+		children: Snippet;
+		data: {
+			repo: any;
+			account?: { joined: boolean };
+			moved?: { destination: string; name?: string } | null;
+		};
+	} = $props();
 
 	const repo = $derived(data.repo);
+	const moved = $derived(data.moved);
 
 	// Fork UI state — we capture errors directly in the enhance callback
 	// since the form action lives on a different route than the pages the
@@ -276,7 +284,7 @@
 	<title>{repo.name} · Gear</title>
 </svelte:head>
 
-{#if data.moved}
+{#if moved}
 	<div
 		role="status"
 		class="mx-auto mt-4 flex w-full max-w-[1280px] flex-wrap items-center gap-3 rounded-xl bg-apricot-400/[0.07] px-4 py-3 ring-1 ring-apricot-400/40 ring-inset"
@@ -300,7 +308,7 @@
 		<code
 			class="min-w-0 flex-[1_1_240px] truncate rounded-lg bg-bg px-2.5 py-1.5 font-mono text-[12px] text-neutral-200 ring-1 ring-line-strong select-all ring-inset"
 		>
-			git+pear://{data.moved.destination}
+			git+pear://{moved.destination}
 		</code>
 	</div>
 {/if}

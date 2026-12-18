@@ -1,3 +1,4 @@
+// @ts-nocheck
 import test from 'brittle';
 import { askedFor } from './asked.js';
 

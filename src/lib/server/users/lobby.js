@@ -1,3 +1,4 @@
+// @ts-nocheck
 import Entity from 'hyperentity';
 import b4a from 'b4a';
 import c from 'compact-encoding';

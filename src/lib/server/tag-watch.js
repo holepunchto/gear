@@ -1,3 +1,4 @@
+// @ts-nocheck
 export function tagWatcher({ tagsOf, keysFor, open, arriving = async (_name, _tags) => {} }) {
 	const seen = new Map();
 

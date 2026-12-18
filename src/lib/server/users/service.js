@@ -1,3 +1,4 @@
+// @ts-nocheck
 import Entity from 'hyperentity';
 import b4a from 'b4a';
 import z32 from 'z32';

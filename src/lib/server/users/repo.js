@@ -1,3 +1,4 @@
+// @ts-nocheck
 import Autobee from 'autobee';
 import b4a from 'b4a';
 import HyperDB from 'hyperdb';

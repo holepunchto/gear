@@ -8,12 +8,12 @@
 		library = [],
 		autofocus = false,
 		onclose
-	} = $props<{
+	}: {
 		repos: DiscoverRepo[];
 		library?: string[];
 		autofocus?: boolean;
 		onclose?: () => void;
-	}>();
+	} = $props();
 
 	let query = $state('');
 	let inputEl = $state<HTMLInputElement | undefined>();

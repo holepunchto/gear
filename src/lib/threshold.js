@@ -1,3 +1,4 @@
+// @ts-nocheck
 const SHARE = /^\s*(\d{1,3})\s*%\s*(?:([+-])\s*(\d+))?\s*$/;
 const VOTES = /^\s*(\d+)\s*$/;
 

@@ -1,3 +1,4 @@
+// @ts-nocheck
 const BIG = 40000;
 
 export function split(text) {

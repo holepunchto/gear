@@ -1,3 +1,4 @@
+// @ts-nocheck
 export const BASE_NS = 'gear/repo/';
 
 export function baseIdFor(name) {

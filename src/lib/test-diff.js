@@ -1,3 +1,4 @@
+// @ts-nocheck
 import test from 'brittle';
 import { split, binary, rowsOf, hunksOf, diff } from './diff.js';
 

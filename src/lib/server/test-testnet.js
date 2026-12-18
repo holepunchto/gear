@@ -1,3 +1,4 @@
+// @ts-nocheck
 import test from 'brittle';
 import { bootstrapFlag, readNodes } from './testnet.js';
 

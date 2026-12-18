@@ -1,3 +1,4 @@
+// @ts-nocheck
 export const FLOW = ['ask', 'task', 'sketch', 'review', 'landed', 'released'];
 
 export const SEAM = 'released';

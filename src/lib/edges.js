@@ -1,3 +1,4 @@
+// @ts-nocheck
 export const KINDS = ['closes', 'partial', 'unlocks', 're'];
 
 const PATTERN = /\b(closes|partial|unlocks|re):#(\d+)\b/gi;

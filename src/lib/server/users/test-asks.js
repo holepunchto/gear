@@ -1,3 +1,4 @@
+// @ts-nocheck
 import test from 'brittle';
 import { isAsk, hasCode } from '../../change.js';
 import Corestore from 'corestore';

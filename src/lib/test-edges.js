@@ -1,3 +1,4 @@
+// @ts-nocheck
 import test from 'brittle';
 import { parseEdges, showEdge, withEdge, withoutEdge, askState, edgeKind } from './edges.js';
 

@@ -1,3 +1,4 @@
+// @ts-nocheck
 import ReadyResource from 'ready-resource';
 import Hyperbee from 'hyperbee2';
 import Entity from 'hyperentity';

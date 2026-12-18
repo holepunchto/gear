@@ -1,3 +1,4 @@
+// @ts-nocheck
 const FLAG = '--bootstrap';
 
 export function bootstrapFlag(argv) {

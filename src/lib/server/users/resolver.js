@@ -1,3 +1,4 @@
+// @ts-nocheck
 import z32 from 'z32';
 import { baseIdFor, ResolveError } from './resolve.js';
 

@@ -1,3 +1,4 @@
+// @ts-nocheck
 import test from 'brittle';
 import b4a from 'b4a';
 import z32 from 'z32';

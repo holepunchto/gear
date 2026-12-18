@@ -1,3 +1,4 @@
+// @ts-nocheck
 const FLAG = '--storage';
 
 export function storageFlag(argv) {

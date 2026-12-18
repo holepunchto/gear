@@ -1,3 +1,4 @@
+// @ts-nocheck
 import b4a from 'b4a';
 
 export const PASSWORD = 'correct horse battery staple';

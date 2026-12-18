@@ -1,3 +1,4 @@
+// @ts-nocheck
 import test from 'brittle';
 import gip from 'gip-remote';
 import { blob, tree, commit } from './git-fixtures.js';

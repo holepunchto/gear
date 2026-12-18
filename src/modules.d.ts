@@ -155,3 +155,8 @@ declare module 'pear-repo' {
 }
 
 declare module 'bare-console/global';
+
+declare module 'hyperentity' {
+	const Entity: any;
+	export default Entity;
+}

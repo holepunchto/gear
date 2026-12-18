@@ -19,7 +19,7 @@
 	let {
 		rows = [] as SlateRow[],
 		startFull = false,
-		onclose = () => {},
+		onclose = (() => {}) as (event?: unknown) => void,
 		onapprove = (_id: string) => {},
 		onpass = (_id: string) => {},
 		onapproveall = (_ids: string[]) => {}

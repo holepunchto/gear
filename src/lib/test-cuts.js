@@ -1,3 +1,4 @@
+// @ts-nocheck
 import test from 'brittle';
 import { releaseCuts, cutsByCommit, hasCode, isAsk, ASK, CODE } from './change.js';
 

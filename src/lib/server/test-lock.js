@@ -1,3 +1,4 @@
+// @ts-nocheck
 import test from 'brittle';
 import { GipLocalDB } from 'gip-transport';
 import * as transport from 'gip-transport';

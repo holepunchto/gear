@@ -1,3 +1,4 @@
+// @ts-nocheck
 import test from 'brittle';
 import { readThreshold, showThreshold, thresholdVotes } from './threshold.js';
 

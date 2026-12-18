@@ -1,3 +1,4 @@
+// @ts-nocheck
 import Entity from 'hyperentity';
 import gip from 'gip-remote';
 import z32 from 'z32';

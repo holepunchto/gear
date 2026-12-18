@@ -364,8 +364,9 @@
 					</form>
 				</div>
 				{#each ['deviceRequest', 'pairDevice', 'unpairDevice', 'nameDevice'] as act (act)}
-					{#if form?.[act] && 'error' in form[act]}
-						<p class="m-0 mt-2 text-xs text-red-400">{form[act].error}</p>
+					{@const said = (form as Record<string, { error?: string }> | null)?.[act]}
+					{#if said && 'error' in said}
+						<p class="m-0 mt-2 text-xs text-red-400">{said.error}</p>
 					{/if}
 				{/each}
 			</div>

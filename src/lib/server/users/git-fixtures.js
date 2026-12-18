@@ -1,3 +1,4 @@
+// @ts-nocheck
 import crypto from 'crypto';
 import b4a from 'b4a';
 

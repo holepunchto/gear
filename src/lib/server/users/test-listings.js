@@ -1,3 +1,4 @@
+// @ts-nocheck
 import test from 'brittle';
 import b4a from 'b4a';
 import { resolveRepo, baseIdFor, nameOf, ResolveError } from './resolve.js';

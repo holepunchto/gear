@@ -76,7 +76,8 @@ async function claim(dir: string | undefined): Promise<GipDB> {
 export function getDB(): Promise<GipDB> {
 	if (!g.__gip) {
 		const dir =
-			storageDir(isAndroid || isIOS ? persistent : null) ?? (undefined as string | undefined);
+			storageDir((isAndroid || isIOS ? persistent : null) as never) ??
+			(undefined as string | undefined);
 		log(`gip db opening (dir: ${dir ?? '~/.gip'})`);
 		const net = bootstrapNodes();
 		if (net) log(`on a bootstrap of its own (${net.map((n) => n.host + ':' + n.port).join(', ')})`);

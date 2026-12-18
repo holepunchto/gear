@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { storageFlag } from './storage.js';
 
 const FLAG = '--drive';

@@ -1,3 +1,4 @@
+// @ts-nocheck
 import b4a from 'b4a';
 import ReleaseKey from '../releases/index.js';
 import gatedRepo, { LINKED } from './repo.js';

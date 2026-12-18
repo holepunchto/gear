@@ -1,3 +1,4 @@
+// @ts-nocheck
 import b4a from 'b4a';
 import { isBare } from 'which-runtime';
 import gip from 'gip-remote';

@@ -14,7 +14,7 @@
 	let { children, data } = $props();
 
 	let overlayOpen = $state(false);
-	let discover = $state<{ name: string }[] | null>(null);
+	let discover = $state<{ name: string; url: string; description?: string | null }[] | null>(null);
 
 	async function manifest() {
 		if (discover) return;
@@ -27,7 +27,7 @@
 	}
 	let slateOpen = $state(page.url.pathname === '/slate');
 
-	let slate = $state([]);
+	let slate = $state<import('$lib/slate').SlateRow[]>([]);
 	let busy = $state(false);
 
 	const waiting = $derived(slate.length);
@@ -460,9 +460,9 @@
 					rows={slate}
 					startFull={slateFull}
 					onclose={() => (slateOpen = false)}
-					onapprove={(id) => act(id, 'approve')}
-					onpass={(id) => act(id, 'deny')}
-					onapproveall={(ids) => many(ids)}
+					onapprove={(id: string) => act(id, 'approve')}
+					onpass={(id: string) => act(id, 'deny')}
+					onapproveall={(ids: string[]) => many(ids)}
 				/>
 			</div>
 		{/if}
